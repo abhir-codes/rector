@@ -2,6 +2,7 @@
 import { type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, session, shell, systemPreferences } from 'electron'
 import { type AppInfo, type HelperAvailability, IPC, type SystemSettingsPane } from '@shared/ipc'
 import { type Settings, usesCamera, usesVoice } from '@shared/settings'
+import { CliAssistant } from './ai/assistant'
 import { handleAssetScheme, registerAssetScheme } from './assets'
 import { detectHelpers } from './helpers'
 import { Keyboard, Pointer, loadDrivers } from './input'
@@ -63,6 +64,7 @@ async function boot(): Promise<void> {
   const tracker = new TrackerHost(pointer)
   const voice = new VoiceHost(keyboard)
   const overlays = new Overlays()
+  const assistant = new CliAssistant({ pointer, keyboard, tracker, settings: () => store.get(), dryRun })
   const voiceControl = new VoiceController({
     voice,
     tracker,
@@ -70,7 +72,7 @@ async function boot(): Promise<void> {
     keyboard,
     overlays,
     scanner: null,
-    assistant: null,
+    assistant,
     openSettings: () => showSettings(),
     dryRun
   })
@@ -205,6 +207,7 @@ async function boot(): Promise<void> {
   // Keep running in the tray when the settings window closes.
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
+    assistant.cancel()
     tracker.destroy()
     voice.destroy()
     overlays.destroy()

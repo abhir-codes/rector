@@ -12,10 +12,17 @@
 #                          or {"ok":false,"error":"..."}
 #   stdin  "quit" or EOF : exit
 # All coordinates are integer PHYSICAL screen pixels (the process is per-monitor DPI aware).
+# Items are clipped to the window, de-duplicated and sorted top-to-bottom, left-to-right
+# (max 300). "ms" is the scan time inside the script. "type" is one of: button, checkbox,
+# combobox, edit, hyperlink, listitem, menuitem, radiobutton, tabitem, treeitem, dataitem,
+# splitbutton. A scan never takes longer than ~4 s; past that it answers with an error.
+# Set RECTOR_UIA_DEBUG=1 to add "fw" (UIA framework id) and "focusable" to each item.
 #
-# Uses the native COM UI Automation API (UIAutomationCore.dll) rather than the managed
-# System.Windows.Automation wrapper: the managed client cannot see Chrome/Edge web content
-# or UWP/WinUI app content (e.g. Settings), the COM client can.
+# Uses the native COM UI Automation API (UIAutomationCore.dll) through a few hand-declared
+# interfaces instead of the older managed System.Windows.Automation client; this also lets us
+# set UIA's own connection/transaction timeouts. Chromium windows (Chrome, Edge, Electron) are
+# re-scanned for up to 1.5 s on first contact, because Chromium only builds the web page's
+# accessibility tree after a UIA client shows up.
 # This file must stay ASCII-only (PowerShell 5.1 reads BOM-less scripts as ANSI).
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +58,7 @@ namespace RectorUia
         [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
         [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
         [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
@@ -129,7 +137,8 @@ namespace RectorUia
         int get_CachedControlType();                                        // 51
         void R52();
         [return: MarshalAs(UnmanagedType.BStr)] string get_CachedName();    // 53
-        void R54(); void R55(); void R56(); void R57();
+        void R54(); void R55(); void R56();
+        int get_CachedIsKeyboardFocusable();                                // 57
         int get_CachedIsEnabled();                                          // 58
         void R59(); void R60(); void R61(); void R62(); void R63(); void R64(); void R65(); void R66(); void R67();
         int get_CachedIsOffscreen();                                        // 68
@@ -145,10 +154,16 @@ namespace RectorUia
         const int MaxItems = 300;
         const int MaxName = 60;
 
+        // Chromium (Chrome, Edge, Electron apps) only builds its web-content accessibility tree
+        // after the first UIA request; keep re-scanning for up to this long until a Document shows.
+        const int ChromiumWarmupMs = 1500;
+
         const int TreeScope_Element = 1, TreeScope_Descendants = 4;
         const int UIA_BoundingRectanglePropertyId = 30001, UIA_ControlTypePropertyId = 30003,
-                  UIA_NamePropertyId = 30005, UIA_IsEnabledPropertyId = 30010,
-                  UIA_IsOffscreenPropertyId = 30022, UIA_FrameworkIdPropertyId = 30024;
+                  UIA_NamePropertyId = 30005, UIA_IsKeyboardFocusablePropertyId = 30009,
+                  UIA_IsEnabledPropertyId = 30010, UIA_IsOffscreenPropertyId = 30022,
+                  UIA_FrameworkIdPropertyId = 30024;
+        const int DocumentType = 50030;
 
         static readonly Dictionary<int, string> Types = new Dictionary<int, string>
         {
@@ -181,12 +196,10 @@ namespace RectorUia
                 IUIAutomation2 uia = (IUIAutomation2)new CUIAutomation8();
                 try { uia.put_ConnectionTimeout(1500); uia.put_TransactionTimeout(3000); } catch (Exception) { }
 
-                IUIAutomationCondition types = null;
+                // Documents are fetched only as a signal that Chromium web content is present.
+                IUIAutomationCondition types = uia.CreatePropertyCondition(UIA_ControlTypePropertyId, DocumentType);
                 foreach (int id in Types.Keys)
-                {
-                    IUIAutomationCondition c = uia.CreatePropertyCondition(UIA_ControlTypePropertyId, id);
-                    types = types == null ? c : uia.CreateOrCondition(types, c);
-                }
+                    types = uia.CreateOrCondition(types, uia.CreatePropertyCondition(UIA_ControlTypePropertyId, id));
                 IUIAutomationCondition cond = uia.CreateAndCondition(
                     types,
                     uia.CreateAndCondition(
@@ -197,6 +210,7 @@ namespace RectorUia
                 cr.AddProperty(UIA_BoundingRectanglePropertyId);
                 cr.AddProperty(UIA_ControlTypePropertyId);
                 cr.AddProperty(UIA_NamePropertyId);
+                cr.AddProperty(UIA_IsKeyboardFocusablePropertyId);
                 cr.AddProperty(UIA_IsOffscreenPropertyId);
                 cr.AddProperty(UIA_IsEnabledPropertyId);
                 cr.AddProperty(UIA_FrameworkIdPropertyId);
@@ -213,6 +227,7 @@ namespace RectorUia
         {
             public int X, Y, W, H;
             public string Name, Type, Fw;
+            public bool Focusable;
             public int Right { get { return X + W; } }
             public int Bottom { get { return Y + H; } }
         }
@@ -278,8 +293,33 @@ namespace RectorUia
             if (Native.IsIconic(hwnd)) return Error("window is minimized");
 
             RECT wr = WindowRect(hwnd);
-            List<Item> items = new List<Item>();
+            StringBuilder cls = new StringBuilder(64);
+            Native.GetClassName(hwnd, cls, cls.Capacity);
+            bool chromium = cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal);
 
+            int docs;
+            List<Item> items = Collect(hwnd, wr, out docs);
+            // Chromium (Chrome, Edge, Electron apps) switches on web accessibility when it first
+            // sees a UIA client and fills the page tree in asynchronously (~0.3 s). Until then only
+            // the browser toolbar is visible, so re-scan briefly while no web Document is present.
+            while (chromium && docs == 0 && sw.ElapsedMilliseconds < ChromiumWarmupMs)
+            {
+                Thread.Sleep(150);
+                items = Collect(hwnd, wr, out docs);
+            }
+
+            items = items.FindAll(Keep);
+            items = DropRowCells(items);
+            items = Dedupe(items);
+            items = SortReadingOrder(items);
+            if (items.Count > MaxItems) items.RemoveRange(MaxItems, items.Count - MaxItems);
+            return ToJson(items, wr, hwnd, sw.ElapsedMilliseconds);
+        }
+
+        static List<Item> Collect(IntPtr hwnd, RECT wr, out int docs)
+        {
+            docs = 0;
+            List<Item> items = new List<Item>();
             IUIAutomationElement root = _uia.ElementFromHandle(hwnd);
             IUIAutomationElementArray found = null;
             try
@@ -292,7 +332,9 @@ namespace RectorUia
                     try
                     {
                         el = found.GetElement(i);
-                        Item it = Read(el, wr);
+                        int ct = el.get_CachedControlType();
+                        if (ct == DocumentType) { docs++; continue; }
+                        Item it = Read(el, ct, wr);
                         if (it != null) items.Add(it);
                     }
                     catch (COMException) { }
@@ -305,14 +347,50 @@ namespace RectorUia
                 Release(found);
                 Release(root);
             }
-
-            items = Dedupe(items);
-            items = SortReadingOrder(items);
-            if (items.Count > MaxItems) items.RemoveRange(MaxItems, items.Count - MaxItems);
-            return ToJson(items, wr, hwnd, sw.ElapsedMilliseconds);
+            return items;
         }
 
-        static Item Read(IUIAutomationElement el, RECT wr)
+        static bool IsWeb(string frameworkId)
+        {
+            return frameworkId == "Chrome" || frameworkId == "Gecko";
+        }
+
+        static bool Keep(Item it)
+        {
+            // Real text boxes are keyboard-focusable; read-only "edit" cells (e.g. the Name/Date/Size
+            // columns of each File Explorer row) are not, and the row itself is the click target.
+            if (it.Type == "edit" && !it.Focusable) return false;
+            // Web pages expose every <li>, <tr> and <td> as list/data items. Only focusable ones
+            // (ARIA options, grid cells, tree items) are click targets; the links inside the rest
+            // are reported on their own.
+            if (IsWeb(it.Fw) && !it.Focusable
+                && (it.Type == "listitem" || it.Type == "dataitem" || it.Type == "treeitem")) return false;
+            return true;
+        }
+
+        // Desktop list/grid rows (File Explorer details view, DataGrids) expose each column as an
+        // "edit" cell inside the row. The row is the click target, so drop edits that sit inside one.
+        static List<Item> DropRowCells(List<Item> items)
+        {
+            List<Item> rows = items.FindAll(delegate (Item r)
+            {
+                return !IsWeb(r.Fw) && (r.Type == "listitem" || r.Type == "dataitem");
+            });
+            if (rows.Count == 0) return items;
+            return items.FindAll(delegate (Item it)
+            {
+                if (it.Type != "edit") return true;
+                // Cells can overhang the row by a few pixels, so test the cell's centre.
+                int cx = it.X + it.W / 2, cy = it.Y + it.H / 2;
+                foreach (Item r in rows)
+                {
+                    if (cx >= r.X && cx < r.Right && cy >= r.Y && cy < r.Bottom) return false;
+                }
+                return true;
+            });
+        }
+
+        static Item Read(IUIAutomationElement el, int controlType, RECT wr)
         {
             if (el.get_CachedIsEnabled() == 0 || el.get_CachedIsOffscreen() != 0) return null;
             RECT r = el.get_CachedBoundingRectangle();
@@ -324,13 +402,14 @@ namespace RectorUia
             if (x2 - x1 < 4 || y2 - y1 < 4) return null;
 
             string type;
-            if (!Types.TryGetValue(el.get_CachedControlType(), out type)) return null;
+            if (!Types.TryGetValue(controlType, out type)) return null;
 
             Item it = new Item();
             it.X = x1; it.Y = y1; it.W = x2 - x1; it.H = y2 - y1;
             it.Type = type;
             it.Name = CleanName(el.get_CachedName());
             it.Fw = el.get_CachedFrameworkId() ?? "";
+            it.Focusable = el.get_CachedIsKeyboardFocusable() != 0;
             return it;
         }
 
@@ -357,7 +436,7 @@ namespace RectorUia
                 AppendString(sb, it.Name, MaxName);
                 sb.Append(",\"type\":");
                 AppendString(sb, it.Type, 40);
-                if (debug) { sb.Append(",\"fw\":"); AppendString(sb, it.Fw, 40); }
+                if (debug) { sb.Append(",\"fw\":"); AppendString(sb, it.Fw, 40); sb.Append(",\"focusable\":").Append(it.Focusable ? "true" : "false"); }
                 sb.Append('}');
             }
             sb.Append("]}");

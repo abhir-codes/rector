@@ -174,6 +174,7 @@ export class VoiceController {
   private async onHeard(h: Heard): Promise<void> {
     if (!this.enabled) return
     const outcome = this.brain.heard(h.text, { hold: h.hold, now: Date.now() })
+    if (outcome.kind !== 'ignore') console.log('[voice]', JSON.stringify(outcome))
     try {
       await this.handle(outcome, h)
     } catch (err) {
@@ -481,6 +482,7 @@ export class VoiceController {
       status: (text, detail) => this.showBar({ mode: 'working', text, detail }),
       ask: (q) => this.ask(q)
     })
+    console.log('[ai] finished', JSON.stringify(result))
     if (result.ok) this.brief({ mode: 'done', text: result.message ?? 'Done' }, 3500)
     else this.brief({ mode: 'error', text: result.message ?? "That didn't work" }, BAR_LONG_MS)
   }
