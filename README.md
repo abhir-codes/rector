@@ -9,11 +9,13 @@ Rector runs quietly in the tray (Windows) or menu bar (macOS). The window is onl
 | Hand mouse | Move one hand in front of the webcam like on a trackpad. Pinch to click, pinch and hold to drag, two fingers to scroll, a fist to pause. |
 | Head mouse | Turn your head to move the pointer. Optional dwell click: hold still to click. |
 | Face clicks | Open your mouth to click, raise your eyebrows to right-click. Pairs with Head mouse for hands-free use. |
-| Voice commands | Say "Hey Rector, scroll down", or hold Right Ctrl and speak. Speech is recognised on this computer. *(in progress)* |
-| Dictation | Type by talking, into any app. *(in progress)* |
-| Numbers and grid | Say "show numbers" or "show grid" to click anything by voice. *(in progress)* |
+| Voice commands | Say "Hey Rector, scroll down", or hold Right Ctrl and speak. Speech is recognised on this computer. |
+| Dictation | Say "start typing", then talk: your words are typed into any app. "Stop typing" to finish. |
+| Numbers and grid | Say "show numbers" to label everything clickable, or "show grid" to zoom in on any spot, then say a number. |
 
-Up to two controls can be on at once. Camera video and microphone audio never leave the computer. The optional AI helper uses your own Claude Code or Codex CLI if one is installed.
+Up to two controls can be on at once. Camera video and microphone audio never leave the computer.
+
+**AI helper.** Requests Rector doesn't know ("open YouTube and play lo-fi music") go to your own [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex) command-line tool, if one is installed and signed in. It looks at the screen, then clicks and types through Rector, and asks you to say "yes" before anything risky. Rector never asks for a password or an API key.
 
 ## Run it on a Mac
 
@@ -51,6 +53,13 @@ npm run dev
 
 Rector appears in the tray, near the clock. Click it to open Settings.
 
+## Install it like a normal app
+
+`npm run dist` builds an installer for the system you run it on:
+
+- **Windows**: `dist/Rector-Setup-<version>.exe`
+- **macOS**: `dist/Rector-<version>-arm64.dmg` (Apple silicon) and `dist/Rector-<version>-x64.dmg` (Intel). The build isn't signed, so the first time, right-click Rector in Applications and choose **Open**. As an installed app, the permission prompts name Rector instead of Terminal or Electron.
+
 ## Trying it safely
 
 `npm run dev:dry` starts Rector in dry-run mode: tracking works and the settings preview shows what it sees, but the mouse and keyboard are never touched. Every action is printed in the terminal instead.
@@ -59,6 +68,7 @@ Rector appears in the tray, near the clock. Click it to open Settings.
 
 - **Hand mouse**: rest your elbow on the desk. Small, slow moves are precise; a quick flick crosses the screen. If your arm gets tired, raise **Speed** in Settings › Hand mouse. Prefer pointing at the screen directly? Set **Movement style** to **Point**.
 - **Head mouse**: sit about an arm's length from the camera, with your face lit from the front.
+- **Voice**: say "Hey Rector, what can I say?" for examples, or see Settings › Voice. After a command, another can follow within a few seconds without the wake word.
 - Pause everything from the tray or menu bar icon at any time.
 
 ## Development
@@ -73,4 +83,10 @@ Built with Electron, React and TypeScript. Hand and face tracking use MediaPipe;
 
 ## Status
 
-Early and in active development. Tested on Windows 11. The macOS build is untested so far, so please report anything that doesn't work.
+Early and in active development. Tested on Windows 11:
+
+- Hand mouse with a real camera.
+- Voice commands, dictation, numbers, grid and the AI helper (through Codex) with recorded speech.
+- The Windows installer build.
+
+Head mouse and face clicks pass their unit tests but haven't been tried with a real face yet. The macOS build is untested, so please report anything that doesn't work.
