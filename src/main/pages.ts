@@ -2,16 +2,16 @@
 import { join } from 'node:path'
 import type { BrowserWindow } from 'electron'
 
-export type Page = 'settings' | 'tracker'
+export type Page = 'settings' | 'tracker' | 'listener' | 'overlay'
 
 export function preloadPath(page: Page): string {
   return join(__dirname, '../preload', `${page}.js`)
 }
 
-export function loadPage(win: BrowserWindow, page: Page): Promise<void> {
+export function loadPage(win: BrowserWindow, page: Page, hash?: string): Promise<void> {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (devUrl) return win.loadURL(`${devUrl}/${page}.html`)
-  return win.loadFile(join(__dirname, '../renderer', `${page}.html`))
+  if (devUrl) return win.loadURL(`${devUrl}/${page}.html${hash ? `#${hash}` : ''}`)
+  return win.loadFile(join(__dirname, '../renderer', `${page}.html`), hash ? { hash } : undefined)
 }
 
 /** True if a web contents is showing one of our own pages. */

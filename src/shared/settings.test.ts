@@ -30,9 +30,8 @@ describe('toggleControl', () => {
     expect(toggleControl(withOn(), 'headMouse', true, onlyHand)).toEqual({ kind: 'unavailable' })
   })
 
-  it('only offers controls that exist', () => {
-    for (const id of AVAILABLE_CONTROLS) expect(CONTROL_IDS).toContain(id)
-    expect(AVAILABLE_CONTROLS.has('handMouse')).toBe(true)
+  it('every control is available in this build', () => {
+    expect([...AVAILABLE_CONTROLS].sort()).toEqual([...CONTROL_IDS].sort())
   })
 
   it('turns an available control on when there is room', () => {

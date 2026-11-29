@@ -323,7 +323,8 @@ function press(c: Chord, times: number, labelText: string): Action {
 
 /** While numbers or the grid are on screen: "5", "click 12", "right click 3", "cancel". */
 export type OverlayCommand =
-  | { kind: 'pick'; n: number; button: 'left' | 'right'; count: 1 | 2 }
+  /** verb: a click word was said ("click 5"), not just the number. On the grid a bare number zooms in. */
+  | { kind: 'pick'; n: number; button: 'left' | 'right'; count: 1 | 2; verb: boolean }
   | { kind: 'click'; button: 'left' | 'right'; count: 1 | 2 }
   | { kind: 'back' }
   | { kind: 'hide' }
@@ -338,7 +339,13 @@ export function parseOverlayCommand(raw: string): OverlayCommand | null {
     const n = parseNumber(m[2]!, true)
     if (n !== null && n > 0) {
       const verb = m[1] ?? ''
-      return { kind: 'pick', n, button: verb === 'right click' ? 'right' : 'left', count: verb === 'double click' ? 2 : 1 }
+      return {
+        kind: 'pick',
+        n,
+        button: verb === 'right click' ? 'right' : 'left',
+        count: verb === 'double click' ? 2 : 1,
+        verb: /click/.test(verb)
+      }
     }
   }
   if (/^(left )?click( (it|that|here|there))?$/.test(t)) return { kind: 'click', button: 'left', count: 1 }

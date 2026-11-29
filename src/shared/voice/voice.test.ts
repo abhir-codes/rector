@@ -142,12 +142,12 @@ describe('parseCommand', () => {
 
 describe('parseOverlayCommand', () => {
   it('picks numbers', () => {
-    expect(parseOverlayCommand('5')).toEqual({ kind: 'pick', n: 5, button: 'left', count: 1 })
-    expect(parseOverlayCommand('Five.')).toEqual({ kind: 'pick', n: 5, button: 'left', count: 1 })
-    expect(parseOverlayCommand('click twelve')).toEqual({ kind: 'pick', n: 12, button: 'left', count: 1 })
-    expect(parseOverlayCommand('right click 3')).toEqual({ kind: 'pick', n: 3, button: 'right', count: 1 })
-    expect(parseOverlayCommand('double click number 7')).toEqual({ kind: 'pick', n: 7, button: 'left', count: 2 })
-    expect(parseOverlayCommand('For.')).toEqual({ kind: 'pick', n: 4, button: 'left', count: 1 })
+    expect(parseOverlayCommand('5')).toEqual({ kind: 'pick', n: 5, button: 'left', count: 1, verb: false })
+    expect(parseOverlayCommand('Five.')).toEqual({ kind: 'pick', n: 5, button: 'left', count: 1, verb: false })
+    expect(parseOverlayCommand('click twelve')).toEqual({ kind: 'pick', n: 12, button: 'left', count: 1, verb: true })
+    expect(parseOverlayCommand('right click 3')).toEqual({ kind: 'pick', n: 3, button: 'right', count: 1, verb: true })
+    expect(parseOverlayCommand('double click number 7')).toEqual({ kind: 'pick', n: 7, button: 'left', count: 2, verb: true })
+    expect(parseOverlayCommand('For.')).toEqual({ kind: 'pick', n: 4, button: 'left', count: 1, verb: false })
   })
 
   it('clicks, goes back, hides', () => {

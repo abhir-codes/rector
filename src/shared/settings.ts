@@ -21,8 +21,8 @@ export const CONTROL_LABELS: Record<ControlId, string> = {
   faceClicks: 'Face clicks'
 }
 
-/** Controls that exist in this build. The rest show as "Coming soon". */
-export const AVAILABLE_CONTROLS: ReadonlySet<ControlId> = new Set<ControlId>(['handMouse', 'headMouse', 'faceClicks'])
+/** Controls that exist in this build. */
+export const AVAILABLE_CONTROLS: ReadonlySet<ControlId> = new Set<ControlId>(CONTROL_IDS)
 
 /** How many controls can be on at the same time. */
 export const MAX_ACTIVE_CONTROLS = 2

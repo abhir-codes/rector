@@ -1,15 +1,18 @@
 // Rector main process: runs in the background with a tray icon. No window stays open.
 import { type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, session, shell, systemPreferences } from 'electron'
-import { type AppInfo, IPC, type SystemSettingsPane, VOICE_OFF } from '@shared/ipc'
-import { type Settings, usesCamera } from '@shared/settings'
+import { type AppInfo, type HelperAvailability, IPC, type SystemSettingsPane } from '@shared/ipc'
+import { type Settings, usesCamera, usesVoice } from '@shared/settings'
 import { handleAssetScheme, registerAssetScheme } from './assets'
 import { detectHelpers } from './helpers'
 import { Keyboard, Pointer, loadDrivers } from './input'
+import { Overlays } from './overlay'
 import { isOwnPage } from './pages'
 import { SettingsStore } from './settings-store'
 import { openSettings, settingsWindow } from './settings-window'
 import { TrackerHost } from './tracker-host'
 import { AppTray } from './tray'
+import { VoiceController } from './voice/controller'
+import { VoiceHost } from './voice/voice-host'
 
 const dryRun = process.env['RECTOR_DRY_RUN'] === '1'
 const isMac = process.platform === 'darwin'
@@ -29,6 +32,13 @@ const SYSTEM_SETTINGS_URLS: Partial<Record<NodeJS.Platform, Partial<Record<Syste
 }
 
 registerAssetScheme()
+
+// Development only: play a recording in as the microphone, to test voice without speaking.
+const fakeMic = process.env['RECTOR_FAKE_MIC']
+if (fakeMic && !app.isPackaged) {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+  app.commandLine.appendSwitch('use-file-for-fake-audio-capture', `${fakeMic}%noloop`)
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -50,8 +60,25 @@ async function boot(): Promise<void> {
   if (dryRun) console.log('[input] Dry run: mouse and keyboard actions are logged, not performed.')
   const pointer = new Pointer(drivers?.mouse ?? null, dryRun)
   const keyboard = new Keyboard(drivers?.keyboard ?? null, dryRun)
-  void keyboard
   const tracker = new TrackerHost(pointer)
+  const voice = new VoiceHost(keyboard)
+  const overlays = new Overlays()
+  const voiceControl = new VoiceController({
+    voice,
+    tracker,
+    pointer,
+    keyboard,
+    overlays,
+    scanner: null,
+    assistant: null,
+    openSettings: () => showSettings(),
+    dryRun
+  })
+  let helpers: HelperAvailability = { claudeCode: false, codex: false }
+  const checkHelpers = async (): Promise<void> => {
+    helpers = await detectHelpers().catch(() => helpers)
+    refresh()
+  }
 
   let pausedUntil: number | null = null
   let pauseTimer: NodeJS.Timeout | null = null
@@ -87,6 +114,14 @@ async function boot(): Promise<void> {
       faceClicks: cameraOk && s.controls.faceClicks ? s.faceClicks : null,
       cameraId: s.general.cameraId
     })
+    const voiceOn = on && usesVoice(s)
+    voice.configure({
+      enabled: voiceOn,
+      microphoneId: s.voice.microphoneId,
+      holdKey: s.voice.startListening === 'holdKey' ? s.voice.holdKey : null
+    })
+    const aiAvailable = s.voice.aiHelper !== 'none' && helpers[s.voice.aiHelper]
+    voiceControl.configure(s, voiceOn, aiAvailable)
     tray.update({ settings: s, status: tracker.status(), pausedUntil })
     settingsWindow()?.webContents.send(IPC.appInfoChanged)
     if (isMac && usesCamera(s) && !cameraAllowed) void askForCamera()
@@ -121,14 +156,19 @@ async function boot(): Promise<void> {
   )
   ipcMain.handle(IPC.settingsGet, (e) => (fromSettings(e) ? store.get() : null))
   ipcMain.handle(IPC.trackerStatusGet, (e) => (fromSettings(e) ? tracker.status() : null))
-  ipcMain.handle(IPC.voiceStatusGet, (e) => (fromSettings(e) ? VOICE_OFF : null))
+  ipcMain.handle(IPC.voiceStatusGet, (e) => (fromSettings(e) ? voice.status() : null))
   ipcMain.on(IPC.openSystemSettings, (e, pane: unknown) => {
     if (!fromSettings(e)) return
     const url = SYSTEM_SETTINGS_URLS[process.platform]?.[pane as SystemSettingsPane]
     if (url) void shell.openExternal(url)
   })
   ipcMain.handle(IPC.settingsSave, (e, next: Settings) => (fromSettings(e) ? store.save(next) : store.get()))
-  ipcMain.handle(IPC.helpersDetect, (e) => (fromSettings(e) ? detectHelpers() : null))
+  ipcMain.handle(IPC.helpersDetect, async (e) => {
+    if (!fromSettings(e)) return null
+    helpers = await detectHelpers()
+    refresh()
+    return helpers
+  })
   ipcMain.on(IPC.requestAccessibility, (e) => {
     // Asking adds Rector to the list (and may show the system prompt); opening the pane makes sure
     // something visible happens even when macOS has already shown its prompt once.
@@ -155,6 +195,7 @@ async function boot(): Promise<void> {
     tray.update({ settings: store.get(), status, pausedUntil })
     settingsWindow()?.webContents.send(IPC.trackerStatus, status)
   })
+  voice.on('status', (status) => settingsWindow()?.webContents.send(IPC.voiceStatus, status))
   tracker.on('preview', (frame) => settingsWindow()?.webContents.send(IPC.preview, frame))
   tracker.on('recentered', (center) => {
     void store.update((s) => ({ ...s, handMouse: { ...s.handMouse, center } }))
@@ -165,11 +206,14 @@ async function boot(): Promise<void> {
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     tracker.destroy()
+    voice.destroy()
+    overlays.destroy()
     pointer.releaseAll()
     tray.destroy()
   })
 
   refresh()
+  void checkHelpers()
   applyLoginItem(store.get())
 
   const startedAtLogin = process.argv.includes('--background') || app.getLoginItemSettings().wasOpenedAtLogin
