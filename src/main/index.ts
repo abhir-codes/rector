@@ -13,6 +13,7 @@ import { openSettings, settingsWindow } from './settings-window'
 import { TrackerHost } from './tracker-host'
 import { AppTray } from './tray'
 import { VoiceController } from './voice/controller'
+import { createScanner } from './voice/scanner'
 import { VoiceHost } from './voice/voice-host'
 
 const dryRun = process.env['RECTOR_DRY_RUN'] === '1'
@@ -64,6 +65,7 @@ async function boot(): Promise<void> {
   const tracker = new TrackerHost(pointer)
   const voice = new VoiceHost(keyboard)
   const overlays = new Overlays()
+  const scanner = createScanner()
   const assistant = new CliAssistant({ pointer, keyboard, tracker, settings: () => store.get(), dryRun })
   const voiceControl = new VoiceController({
     voice,
@@ -71,7 +73,7 @@ async function boot(): Promise<void> {
     pointer,
     keyboard,
     overlays,
-    scanner: null,
+    scanner,
     assistant,
     openSettings: () => showSettings(),
     dryRun
@@ -124,7 +126,8 @@ async function boot(): Promise<void> {
     })
     const aiAvailable = s.voice.aiHelper !== 'none' && helpers[s.voice.aiHelper]
     voiceControl.configure(s, voiceOn, aiAvailable)
-    tray.update({ settings: s, status: tracker.status(), pausedUntil })
+    scanner?.setEnabled(voiceOn && s.controls.numbersGrid)
+    tray.update({ settings: s, status: tracker.status(), voice: voice.status(), pausedUntil })
     settingsWindow()?.webContents.send(IPC.appInfoChanged)
     if (isMac && usesCamera(s) && !cameraAllowed) void askForCamera()
   }
@@ -194,10 +197,13 @@ async function boot(): Promise<void> {
     settingsWindow()?.webContents.send(IPC.settingsChanged, s)
   })
   tracker.on('status', (status) => {
-    tray.update({ settings: store.get(), status, pausedUntil })
+    tray.update({ settings: store.get(), status, voice: voice.status(), pausedUntil })
     settingsWindow()?.webContents.send(IPC.trackerStatus, status)
   })
-  voice.on('status', (status) => settingsWindow()?.webContents.send(IPC.voiceStatus, status))
+  voice.on('status', (status) => {
+    tray.update({ settings: store.get(), status: tracker.status(), voice: status, pausedUntil })
+    settingsWindow()?.webContents.send(IPC.voiceStatus, status)
+  })
   tracker.on('preview', (frame) => settingsWindow()?.webContents.send(IPC.preview, frame))
   tracker.on('recentered', (center) => {
     void store.update((s) => ({ ...s, handMouse: { ...s.handMouse, center } }))
@@ -208,6 +214,7 @@ async function boot(): Promise<void> {
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     assistant.cancel()
+    scanner?.setEnabled(false)
     tracker.destroy()
     voice.destroy()
     overlays.destroy()

@@ -377,7 +377,8 @@ export class VoiceController {
     }
     this.grid = null
     const display = screen.getDisplayNearestPoint(this.d.pointer.cursor())
-    this.d.overlays.showOverlay({ kind: 'loading', text: 'Finding things to click…' }, display)
+    // On the voice bar, not over the screen: the scan checks what's visible at each spot.
+    this.showBar({ mode: 'working', text: 'Finding things to click…' })
     let items: Target[]
     try {
       items = await scanner.scan()

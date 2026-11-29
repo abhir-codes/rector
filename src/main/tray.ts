@@ -1,6 +1,6 @@
 // The tray icon (Windows) / menu-bar icon (macOS) and its menu.
 import { Menu, Tray } from 'electron'
-import type { TrackerStatus } from '@shared/ipc'
+import type { TrackerStatus, VoiceStatus } from '@shared/ipc'
 import { CONTROL_LABELS, type Settings, activeControls } from '@shared/settings'
 import { trayIcon } from './icons'
 
@@ -14,6 +14,7 @@ export interface TrayActions {
 export interface TrayState {
   settings: Settings
   status: TrackerStatus
+  voice: VoiceStatus
   pausedUntil: number | null
 }
 
@@ -57,7 +58,7 @@ export class AppTray {
   }
 }
 
-function describe({ settings, status, pausedUntil }: TrayState): { title: string; detail: string } {
+function describe({ settings, status, voice, pausedUntil }: TrayState): { title: string; detail: string } {
   if (pausedUntil !== null) {
     const time = new Date(pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     return { title: 'Rector is paused', detail: `Resumes at ${time}` }
@@ -66,5 +67,6 @@ function describe({ settings, status, pausedUntil }: TrayState): { title: string
   if (active.length === 0) return { title: 'Rector is on', detail: 'No controls turned on' }
   if (status.state === 'paused') return { title: 'Hand mouse is paused', detail: 'Open your hand to continue' }
   if (status.state === 'error') return { title: 'Rector needs attention', detail: status.error ?? 'Open Settings for details' }
+  if (voice.state === 'error') return { title: 'Rector needs attention', detail: voice.error ?? 'Open Settings for details' }
   return { title: 'Rector is running', detail: active.map((id) => CONTROL_LABELS[id]).join(' · ') }
 }

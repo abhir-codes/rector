@@ -1,0 +1,62 @@
+# Installers: `npm run dist` builds for the system you're on (Windows .exe, or macOS .dmg).
+appId: app.rector.desktop
+productName: Rector
+copyright: Rector contributors
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+
+# Native modules can't load from inside the archive.
+asarUnpack:
+  - node_modules/koffi/**
+  - node_modules/sherpa-onnx-*/**
+
+extraResources:
+  - from: resources/mediapipe
+    to: mediapipe
+  - from: resources/models
+    to: models
+    filter:
+      - '**/*'
+      - '!**/test_wavs/**'
+  - from: resources/scripts
+    to: scripts
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  shortcutName: Rector
+  artifactName: Rector-Setup-${version}.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  category: public.app-category.utilities
+  icon: build/icon.png
+  # Unsigned builds: macOS asks to confirm the first time (right-click › Open).
+  identity: null
+  hardenedRuntime: false
+  extendInfo:
+    # A menu-bar app: no Dock icon.
+    LSUIElement: true
+    NSCameraUsageDescription: Rector uses the camera to follow your hand or head. Video never leaves this Mac.
+    NSMicrophoneUsageDescription: Rector listens for voice commands. Speech is understood on this Mac and never sent anywhere.
+
+dmg:
+  artifactName: Rector-${version}-${arch}.${ext}
+
+# koffi and sherpa-onnx ship prebuilt N-API binaries; nothing to compile.
+npmRebuild: false

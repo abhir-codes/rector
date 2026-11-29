@@ -52,9 +52,13 @@ namespace RectorUia
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left, Top, Right, Bottom; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X, Y; }
+
     public static class Native
     {
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
         [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
@@ -311,6 +315,7 @@ namespace RectorUia
             items = items.FindAll(Keep);
             items = DropRowCells(items);
             items = Dedupe(items);
+            items = OnlyVisible(hwnd, items);
             items = SortReadingOrder(items);
             if (items.Count > MaxItems) items.RemoveRange(MaxItems, items.Count - MaxItems);
             return ToJson(items, wr, hwnd, sw.ElapsedMilliseconds);
@@ -473,6 +478,21 @@ namespace RectorUia
 
         // Top-to-bottom, then left-to-right. Items whose tops are within a few pixels of the
         // first item of a row are treated as the same row.
+        // Keep only what can be seen: the window under the item's centre must be this one. Without
+        // this, things covered by another window (e.g. desktop icons behind an app) get numbers.
+        static List<Item> OnlyVisible(IntPtr hwnd, List<Item> items)
+        {
+            List<Item> seen = items.FindAll(delegate (Item it)
+            {
+                POINT c; c.X = it.X + it.W / 2; c.Y = it.Y + it.H / 2;
+                IntPtr at = Native.WindowFromPoint(c);
+                if (at == IntPtr.Zero) return false;
+                return Native.GetAncestor(at, 2 /* GA_ROOT */) == hwnd || Native.GetAncestor(at, 3 /* GA_ROOTOWNER */) == hwnd;
+            });
+            // If nothing passes (an unusual window setup), numbering everything beats numbering nothing.
+            return seen.Count > 0 ? seen : items;
+        }
+
         static List<Item> SortReadingOrder(List<Item> items)
         {
             items.Sort(delegate (Item a, Item b)

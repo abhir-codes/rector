@@ -168,7 +168,7 @@ function addItem(state, clip, r, name, type) {
 // Collapses whitespace and trims to max UTF-16 units without splitting a surrogate pair.
 function clean(s, max) {
   if (s === null || s === undefined) return '';
-  s = String(s).replace(/[\s\u0000-\u001f\u007f​]+/g, ' ').replace(/^ +| +$/g, '');
+  s = String(s).replace(/[\s\x00-\x1f\x7f]+/g, ' ').replace(/\u200b/g, '').replace(/^ +| +$/g, '');
   if (s.length > max) {
     var cut = max;
     var c = s.charCodeAt(cut - 1);
