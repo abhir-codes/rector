@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' rector-asset: 'wasm-unsafe-eval'; connect-src 'self' rector-asset: ws://localhost:*; media-src 'self' blob: mediastream:; worker-src 'self' blob:"
+    />
+    <title>Rector tracker</title>
+  </head>
+  <body>
+    <script type="module" src="./tracker/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,221 @@
+// Messages passed between the main process and Rector's windows:
+// settings (visible), tracker (hidden, camera), listener (hidden, microphone),
+// voice bar and overlay (click-through, always on top).
+import type { FaceClickSettings, HandMouseSettings, HeadMouseSettings, Settings } from './settings'
+
+export type MouseButton = 'left' | 'right'
+
+/** What the trackers ask the main process to do with the real mouse. */
+export type PointerCommand =
+  /** Normalised position (0–1) on the primary display. */
+  | { type: 'move'; x: number; y: number }
+  /** Relative move, in screen widths (dx) and screen heights (dy). */
+  | { type: 'moveBy'; dx: number; dy: number }
+  | { type: 'button'; button: MouseButton; action: 'down' | 'up' }
+  | { type: 'click'; button: MouseButton; count: 1 | 2 }
+  /** Scroll amount in wheel notches. Positive scrolls up. */
+  | { type: 'scroll'; notches: number }
+
+export type TrackerState = 'off' | 'starting' | 'running' | 'paused' | 'error'
+
+export interface TrackerStatus {
+  state: TrackerState
+  handVisible: boolean
+  faceVisible: boolean
+  fps: number
+  /** Human-readable reason when state is 'error'. */
+  error?: string
+  errorKind?: 'cameraBlocked' | 'noCamera' | 'cameraBusy' | 'crashed' | 'other'
+}
+
+export const TRACKER_OFF: TrackerStatus = { state: 'off', handVisible: false, faceVisible: false, fps: 0 }
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** Outline-only preview for the settings window. All coordinates are mirrored, 0–1. */
+export interface PreviewFrame {
+  /** Camera frame width / height. */
+  aspect: number
+  hand: {
+    points: Array<[number, number]> | null
+    /** The point Rector follows. */
+    anchor: [number, number] | null
+    /** Point style only: the box that maps to the screen. */
+    area: Rect | null
+  } | null
+  face: {
+    outline: Array<[number, number]> | null
+    /** The point Rector follows. */
+    anchor: [number, number] | null
+    /** 0–1 how far each click expression is, and where it triggers. */
+    mouth: number
+    brows: number
+    threshold: number
+  } | null
+}
+
+export interface TrackerConfig {
+  hand: HandMouseSettings | null
+  head: HeadMouseSettings | null
+  faceClicks: FaceClickSettings | null
+  cameraId: string | null
+  /** Width / height of the display being controlled. */
+  screenAspect: number
+  /** Whether the settings window wants preview frames. */
+  preview: boolean
+}
+
+export const trackerEnabled = (c: TrackerConfig): boolean => !!(c.hand || c.head || c.faceClicks)
+
+export interface HelperAvailability {
+  claudeCode: boolean
+  codex: boolean
+}
+
+export interface AppInfo {
+  platform: NodeJS.Platform
+  version: string
+  /** Mouse control is simulated and only logged (RECTOR_DRY_RUN=1). */
+  dryRun: boolean
+  /** Why mouse and keyboard control can't work on this machine, if it can't. */
+  driverError: string | null
+  /** macOS only: whether Accessibility access has been granted. null elsewhere. */
+  accessibilityGranted: boolean | null
+  /** macOS only: whether camera access has been granted. null elsewhere. */
+  cameraGranted: boolean | null
+  /** macOS only: whether microphone access has been granted. null elsewhere. */
+  microphoneGranted: boolean | null
+  /** macOS only: whether screen recording is allowed (the AI helper needs screenshots). null elsewhere. */
+  screenGranted: boolean | null
+  /** When a pause started from the tray menu ends (ms since epoch), or null. */
+  pausedUntil: number | null
+}
+
+export type SystemSettingsPane = 'camera' | 'accessibility' | 'microphone' | 'screen'
+
+// ---------- Voice ----------
+
+export type VoiceEngineState = 'off' | 'loading' | 'listening' | 'error'
+
+export interface VoiceStatus {
+  state: VoiceEngineState
+  error?: string
+  /** Last thing heard, for the settings page. */
+  lastHeard?: string
+}
+
+export const VOICE_OFF: VoiceStatus = { state: 'off' }
+
+export interface ListenerConfig {
+  enabled: boolean
+  microphoneId: string | null
+}
+
+/** What the floating voice bar shows. */
+export interface VoiceBarState {
+  mode: 'hidden' | 'listening' | 'heard' | 'working' | 'typing' | 'confirm' | 'done' | 'error'
+  /** Main line, e.g. what was heard or what's happening. */
+  text?: string
+  /** Second line, e.g. a hint. */
+  detail?: string
+}
+
+// ---------- Numbers and grid overlay ----------
+
+export type OverlayState =
+  | { kind: 'hidden' }
+  /** Region in DIP screen coordinates, split into 3×3 numbered cells. */
+  | { kind: 'grid'; region: Rect; depth: number }
+  /** Numbered targets at DIP screen coordinates. */
+  | { kind: 'numbers'; items: Array<{ n: number; x: number; y: number; w: number; h: number }> }
+  | { kind: 'loading'; text: string }
+
+// ---------- Bridges ----------
+
+/** API exposed to the settings window by its preload script. */
+export interface SettingsBridge {
+  readonly platform: NodeJS.Platform
+  getAppInfo(): Promise<AppInfo>
+  getSettings(): Promise<Settings>
+  getStatus(): Promise<TrackerStatus>
+  getVoiceStatus(): Promise<VoiceStatus>
+  saveSettings(settings: Settings): Promise<Settings>
+  detectHelpers(): Promise<HelperAvailability>
+  requestAccessibility(): void
+  openSystemSettings(pane: SystemSettingsPane): void
+  quit(): void
+  recenterHand(): void
+  setPreviewWanted(wanted: boolean): void
+  onSettingsChanged(cb: (s: Settings) => void): () => void
+  /** Something in AppInfo may have changed (a tray pause, a permission). Fetch it again. */
+  onAppInfoChanged(cb: () => void): () => void
+  onTrackerStatus(cb: (s: TrackerStatus) => void): () => void
+  onVoiceStatus(cb: (s: VoiceStatus) => void): () => void
+  onPreview(cb: (f: PreviewFrame) => void): () => void
+}
+
+/** API exposed to the hidden tracker window by its preload script. */
+export interface TrackerBridge {
+  onConfig(cb: (c: TrackerConfig) => void): () => void
+  onRecenter(cb: () => void): () => void
+  /** The microphone hears speech: an open mouth is talking, not a click. */
+  onSpeaking(cb: (speaking: boolean) => void): () => void
+  ready(): void
+  pointer(cmds: PointerCommand[]): void
+  status(s: TrackerStatus): void
+  preview(f: PreviewFrame): void
+  recentered(center: { x: number; y: number }): void
+}
+
+/** API exposed to the hidden microphone window. */
+export interface ListenerBridge {
+  onConfig(cb: (c: ListenerConfig) => void): () => void
+  ready(): void
+  /** 16 kHz mono samples. */
+  audio(samples: Float32Array): void
+  status(s: { state: 'off' | 'starting' | 'running' | 'error'; error?: string }): void
+}
+
+/** API exposed to the voice bar and overlay windows. */
+export interface OverlayBridge {
+  readonly platform: NodeJS.Platform
+  onVoiceBar(cb: (s: VoiceBarState) => void): () => void
+  onOverlay(cb: (s: OverlayState) => void): () => void
+  ready(): void
+}
+
+export const IPC = {
+  appInfo: 'app:info',
+  appInfoChanged: 'app:info-changed',
+  settingsGet: 'settings:get',
+  settingsSave: 'settings:save',
+  settingsChanged: 'settings:changed',
+  helpersDetect: 'helpers:detect',
+  requestAccessibility: 'permissions:accessibility',
+  openSystemSettings: 'permissions:open-system-settings',
+  trackerStatusGet: 'tracker:status-get',
+  quit: 'app:quit',
+  recenter: 'hand:recenter',
+  recentered: 'hand:recentered',
+  previewWanted: 'preview:wanted',
+  preview: 'preview:frame',
+  trackerConfig: 'tracker:config',
+  trackerReady: 'tracker:ready',
+  trackerStatus: 'tracker:status',
+  pointer: 'tracker:pointer',
+  speaking: 'tracker:speaking',
+  voiceStatusGet: 'voice:status-get',
+  voiceStatus: 'voice:status',
+  listenerConfig: 'listener:config',
+  listenerReady: 'listener:ready',
+  listenerAudio: 'listener:audio',
+  listenerStatus: 'listener:status',
+  voiceBar: 'overlay:voice-bar',
+  overlay: 'overlay:state',
+  overlayReady: 'overlay:ready'
+} as const

@@ -1,0 +1,1466 @@
+/*
+ * Rector settings. Two native looks from one structure:
+ *   html[data-platform="win"]  Windows 11 Settings (Fluent): separate cards, 14px text, Segoe UI Variable.
+ *   html[data-platform="mac"]  macOS System Settings: grouped boxes, 13px text, SF.
+ * Light theme only for now.
+ */
+
+/* ---------- Tokens ---------- */
+
+html[data-platform='win'] {
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --bg: #f3f3f3;
+  --card: #ffffff;
+  --card-border: #e5e5e5;
+  --divider: #ebebeb;
+  --text: #1b1b1b;
+  --text-2: #616161;
+  --text-disabled: #a0a0a0;
+  --accent: #005fb8;
+  --accent-hover: #196ebf;
+  --accent-pressed: #3381c8;
+  --danger: #c42b1c;
+  --success: #0f7b0f;
+  --caution: #9d5d00;
+  --control-bg: #fbfbfb;
+  --control-hover: #f6f6f6;
+  --control-border: #e5e5e5;
+  --control-border-bottom: #cccccc;
+  --strong-stroke: #8a8a8a;
+  --fs: 14px;
+  --fs-small: 12px;
+  --lh: 20px;
+  --lh-small: 16px;
+  --radius: 4px;
+  --card-radius: 6px;
+  --sidebar-width: 290px;
+}
+
+html[data-platform='mac'] {
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+  --bg: #f5f5f5;
+  --sidebar: #ebebeb;
+  --card: #ffffff;
+  --card-border: rgba(0, 0, 0, 0.08);
+  --divider: rgba(0, 0, 0, 0.08);
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-disabled: #b0b0b5;
+  --accent: #007aff;
+  --accent-hover: #0a84ff;
+  --accent-pressed: #0062cc;
+  --danger: #ff3b30;
+  --success: #28a745;
+  --caution: #c93400;
+  --control-bg: #ffffff;
+  --control-hover: #ffffff;
+  --control-border: rgba(0, 0, 0, 0.16);
+  --strong-stroke: rgba(0, 0, 0, 0.25);
+  --fs: 13px;
+  --fs-small: 11px;
+  --lh: 16px;
+  --lh-small: 14px;
+  --radius: 6px;
+  --card-radius: 10px;
+  --sidebar-width: 250px;
+}
+
+/* ---------- Base ---------- */
+
+:root {
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: var(--lh);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+button {
+  cursor: default;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+:focus {
+  outline: none;
+}
+
+html[data-platform='win'] :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+  border-radius: var(--radius);
+}
+
+html[data-platform='mac'] :focus-visible {
+  outline: 3px solid rgba(0, 122, 255, 0.45);
+  outline-offset: 0;
+}
+
+::-webkit-scrollbar {
+  width: 14px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.28);
+  border: 5px solid transparent;
+  background-clip: padding-box;
+  border-radius: 7px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Window layout ---------- */
+
+.app {
+  display: grid;
+  height: 100%;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+html[data-platform='win'] .app {
+  grid-template-rows: 40px minmax(0, 1fr);
+}
+
+.titlebar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 16px;
+  font-size: var(--fs-small);
+  -webkit-app-region: drag;
+}
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.content {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+html[data-platform='win'] .sidebar {
+  padding: 16px 16px 16px;
+}
+
+html[data-platform='win'] .content {
+  padding: 0 28px 40px 23px;
+}
+
+html[data-platform='win'] .page {
+  max-width: 1000px;
+}
+
+html[data-platform='mac'] .sidebar {
+  background: var(--sidebar);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 52px 10px 10px;
+}
+
+.sidebar-drag {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 52px;
+  -webkit-app-region: drag;
+}
+
+html[data-platform='mac'] .page {
+  max-width: 830px;
+  margin: 0 auto;
+  padding: 8px 36px 36px;
+}
+
+/* ---------- App mark and identity ---------- */
+
+.app-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--accent);
+}
+
+.app-mark-ring {
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+}
+
+.app-mark.is-small {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.app-mark.is-small .app-mark-ring {
+  width: 7px;
+  height: 7px;
+  border-width: 2px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.identity-name {
+  font-weight: 600;
+}
+
+.run-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.run-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.run-state.is-idle .run-dot {
+  background: var(--strong-stroke);
+}
+
+.run-state.is-bad .run-dot {
+  background: var(--danger);
+}
+
+html[data-platform='win'] .identity {
+  padding: 1px 4px 20px;
+}
+
+html[data-platform='mac'] .identity {
+  gap: 10px;
+  padding: 2px 8px 14px;
+}
+
+html[data-platform='mac'] .app-mark:not(.is-small) {
+  width: 32px;
+  height: 32px;
+}
+
+html[data-platform='mac'] .app-mark:not(.is-small) .app-mark-ring {
+  width: 12px;
+  height: 12px;
+  border-width: 2.5px;
+}
+
+html[data-platform='mac'] .run-dot {
+  display: none;
+}
+
+html[data-platform='mac'] .run-state.is-bad {
+  color: var(--caution);
+}
+
+/* ---------- Search ---------- */
+
+.search {
+  position: relative;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.search-input {
+  width: 100%;
+  border: 1px solid transparent;
+  user-select: text;
+}
+
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-input::placeholder {
+  color: var(--text-2);
+}
+
+.search-icon {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  transform: translateY(-50%);
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+html[data-platform='win'] .search {
+  margin-bottom: 14px;
+}
+
+html[data-platform='win'] .search-input {
+  height: 32px;
+  padding: 0 36px 0 11px;
+  background: rgba(255, 255, 255, 0.7);
+  border-color: var(--control-border);
+  border-bottom-color: var(--strong-stroke);
+  border-radius: var(--radius);
+}
+
+html[data-platform='win'] .search-input:hover {
+  background: var(--control-hover);
+}
+
+html[data-platform='win'] .search-input:focus {
+  background: #fff;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 0;
+}
+
+html[data-platform='win'] .search-icon {
+  right: 10px;
+}
+
+html[data-platform='mac'] .search {
+  margin-bottom: 14px;
+}
+
+html[data-platform='mac'] .search-input {
+  height: 28px;
+  padding: 0 8px 0 27px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 7px;
+}
+
+html[data-platform='mac'] .search-input:focus {
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.45);
+}
+
+html[data-platform='mac'] .search-input::placeholder {
+  color: #8e8e93;
+}
+
+html[data-platform='mac'] .search-icon {
+  left: 9px;
+  color: #8e8e93;
+}
+
+/* ---------- Navigation ---------- */
+
+.nav,
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.nav-icon {
+  display: flex;
+  flex-shrink: 0;
+}
+
+html[data-platform='win'] .nav-item {
+  min-height: 36px;
+  gap: 16px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+}
+
+html[data-platform='win'] .nav-item:hover {
+  background: rgba(0, 0, 0, 0.037);
+}
+
+html[data-platform='win'] .nav-item:active {
+  background: rgba(0, 0, 0, 0.024);
+  color: var(--text-2);
+}
+
+html[data-platform='win'] .nav-item[aria-current='page'] {
+  background: rgba(0, 0, 0, 0.056);
+}
+
+html[data-platform='win'] .nav-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+html[data-platform='mac'] .nav-item {
+  min-height: 28px;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+html[data-platform='mac'] .nav-icon {
+  color: var(--accent);
+}
+
+html[data-platform='mac'] .nav-item[aria-current='page'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+html[data-platform='mac'] .nav-item[aria-current='page'] .nav-icon {
+  color: #fff;
+}
+
+.result {
+  align-items: flex-start;
+}
+
+html[data-platform='win'] .result {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+html[data-platform='win'] .result .nav-icon {
+  margin-top: 2px;
+}
+
+html[data-platform='mac'] .result {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.result-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.result-page {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.results-empty {
+  padding: 8px 12px;
+  color: var(--text-2);
+}
+
+/* ---------- macOS toolbar ---------- */
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 22px;
+  background: var(--bg);
+  -webkit-app-region: drag;
+}
+
+.toolbar-nav {
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.toolbar-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #6e6e73;
+}
+
+.toolbar-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.toolbar-button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.toolbar-button:disabled {
+  color: #c7c7cc;
+}
+
+.flip {
+  display: flex;
+  transform: scaleX(-1);
+}
+
+.toolbar-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* ---------- Page header (Windows) ---------- */
+
+.page-header {
+  padding: 16px 0 20px;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+}
+
+.page-desc {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+
+.crumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.crumb:hover {
+  color: var(--text);
+}
+
+.crumb-sep {
+  display: flex;
+  margin: 0 14px;
+  color: var(--text-2);
+}
+
+.crumb-sep svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Groups and rows ---------- */
+
+.group {
+  margin-top: 4px;
+}
+
+.group:has(.group-head) {
+  margin-top: 26px;
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.group-title {
+  font-size: var(--fs);
+  line-height: var(--lh);
+  font-weight: 600;
+}
+
+.group-note {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+html[data-platform='win'] .group-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html[data-platform='win'] .row,
+html[data-platform='win'] .camera-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+
+html[data-platform='mac'] .group {
+  margin-top: 20px;
+}
+
+html[data-platform='mac'] .group:has(.group-head) {
+  margin-top: 26px;
+}
+
+html[data-platform='mac'] .page > .group:first-child,
+html[data-platform='mac'] .page > .alerts:first-child {
+  margin-top: 4px;
+}
+
+html[data-platform='mac'] .group-head {
+  padding: 0 4px;
+  margin-bottom: 8px;
+}
+
+html[data-platform='mac'] .group-box {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+}
+
+html[data-platform='mac'] .group-box > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 46px;
+  right: 0;
+  height: 1px;
+  background: var(--divider);
+}
+
+html[data-platform='mac'] .group-box > * {
+  position: relative;
+}
+
+.row-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+html[data-platform='win'] .row-main {
+  min-height: 52px;
+  padding: 8px 16px;
+}
+
+html[data-platform='win'] .row-main:has(.row-desc) {
+  min-height: 68px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+html[data-platform='mac'] .row-main {
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+html[data-platform='mac'] .row-main:has(.row-desc) {
+  min-height: 52px;
+}
+
+.row-icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  color: var(--text);
+}
+
+html[data-platform='mac'] .row-icon {
+  color: #6e6e73;
+}
+
+html[data-platform='mac'] .row-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-desc {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+html[data-platform='mac'] .row-desc {
+  margin-top: 1px;
+}
+
+.row-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.row-chevron {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+}
+
+button.row-chevron:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+html[data-platform='mac'] .row-chevron {
+  width: 20px;
+  margin-left: -4px;
+  margin-right: -6px;
+  color: #b0b0b5;
+}
+
+.row.is-disabled .row-title,
+.row.is-disabled .row-desc,
+.row.is-disabled .row-icon,
+.row.is-disabled .row-chevron {
+  color: var(--text-disabled);
+}
+
+.row.is-found {
+  animation: found 1.8s ease-out;
+}
+
+@keyframes found {
+  0%,
+  55% {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+
+.value-text {
+  color: var(--text-2);
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.05);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* ---------- Toggle ---------- */
+
+.toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle-text {
+  min-width: 24px;
+  text-align: right;
+}
+
+.toggle {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 50%;
+  border-radius: 999px;
+  transition:
+    left 0.15s cubic-bezier(0.2, 0, 0, 1),
+    width 0.1s,
+    height 0.1s,
+    margin 0.1s;
+}
+
+html[data-platform='win'] .toggle {
+  width: 40px;
+  height: 20px;
+  border: 1px solid var(--strong-stroke);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.024);
+}
+
+html[data-platform='win'] .toggle:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+html[data-platform='win'] .toggle-knob {
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  background: #5d5d5d;
+}
+
+html[data-platform='win'] .toggle:hover:not(:disabled) .toggle-knob {
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  left: 2px;
+}
+
+html[data-platform='win'] .toggle[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+html[data-platform='win'] .toggle[aria-checked='true']:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+html[data-platform='win'] .toggle[aria-checked='true'] .toggle-knob {
+  left: 23px;
+  background: #fff;
+}
+
+html[data-platform='win'] .toggle[aria-checked='true']:hover:not(:disabled) .toggle-knob {
+  left: 22px;
+}
+
+html[data-platform='win'] .toggle:disabled {
+  border-color: rgba(0, 0, 0, 0.22);
+}
+
+html[data-platform='win'] .toggle:disabled .toggle-knob {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+html[data-platform='win'] .toggle-wrap:has(.toggle:disabled) .toggle-text {
+  color: var(--text-disabled);
+}
+
+html[data-platform='mac'] .toggle-text {
+  display: none;
+}
+
+html[data-platform='mac'] .toggle {
+  width: 34px;
+  height: 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #e2e2e4;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  transition: background 0.15s;
+}
+
+html[data-platform='mac'] .toggle-knob {
+  left: 1px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+html[data-platform='mac'] .toggle[aria-checked='true'] {
+  background: var(--accent);
+}
+
+html[data-platform='mac'] .toggle[aria-checked='true'] .toggle-knob {
+  left: 15px;
+}
+
+html[data-platform='mac'] .toggle:disabled {
+  opacity: 0.45;
+}
+
+/* ---------- Select ---------- */
+
+.select {
+  appearance: none;
+  background-repeat: no-repeat;
+}
+
+/* Fixed widths so every dropdown in a column lines up, whatever its longest option. */
+.select {
+  text-overflow: ellipsis;
+}
+
+html[data-platform='win'] .select {
+  width: 220px;
+  height: 32px;
+  padding: 0 32px 0 11px;
+  border: 1px solid var(--control-border);
+  border-bottom-color: var(--control-border-bottom);
+  border-radius: var(--radius);
+  background-color: var(--control-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%231b1b1b' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 11px center;
+}
+
+html[data-platform='win'] .select:hover:not(:disabled) {
+  background-color: var(--control-hover);
+}
+
+html[data-platform='mac'] .select {
+  width: 180px;
+  height: 22px;
+  padding: 0 24px 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background-color: #fff;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.16),
+    0 1px 1.5px rgba(0, 0, 0, 0.1);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1.5 4.5 4 2l2.5 2.5M1.5 7.5 4 10l2.5-2.5' fill='none' stroke='%233c3c43' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 8px center;
+}
+
+.select:disabled {
+  color: var(--text-disabled);
+}
+
+/* ---------- Slider ---------- */
+
+.slider {
+  appearance: none;
+  width: 220px;
+  height: 24px;
+  background: transparent;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--strong-stroke) var(--fill));
+}
+
+html[data-platform='win'] .slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: radial-gradient(circle, var(--accent) 0 5.5px, #fff 6px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition: background 0.1s;
+}
+
+html[data-platform='win'] .slider:hover::-webkit-slider-thumb {
+  background: radial-gradient(circle, var(--accent) 0 6.5px, #fff 7px);
+}
+
+html[data-platform='win'] .slider:active::-webkit-slider-thumb {
+  background: radial-gradient(circle, var(--accent-pressed) 0 4.5px, #fff 5px);
+}
+
+html[data-platform='mac'] .slider {
+  width: 180px;
+}
+
+html[data-platform='mac'] .slider::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--accent) var(--fill), #dcdcde var(--fill));
+}
+
+html[data-platform='mac'] .slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0.5px 2px rgba(0, 0, 0, 0.3),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+
+/* ---------- Buttons and text fields ---------- */
+
+.button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html[data-platform='win'] .button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-bottom-color: var(--control-border-bottom);
+  border-radius: var(--radius);
+  background: var(--control-bg);
+}
+
+html[data-platform='win'] .button:hover:not(:disabled) {
+  background: var(--control-hover);
+}
+
+html[data-platform='win'] .button:active:not(:disabled) {
+  background: #f5f5f5;
+  color: var(--text-2);
+  border-bottom-color: var(--control-border);
+}
+
+html[data-platform='win'] .button.is-accent {
+  border-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(0, 0, 0, 0.4);
+  background: var(--accent);
+  color: #fff;
+}
+
+html[data-platform='win'] .button.is-accent:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+html[data-platform='mac'] .button {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.16),
+    0 1px 1.5px rgba(0, 0, 0, 0.1);
+}
+
+html[data-platform='mac'] .button:active:not(:disabled) {
+  background: #f0f0f0;
+}
+
+html[data-platform='mac'] .button.is-accent {
+  background: linear-gradient(#2c8cff, var(--accent));
+  color: #fff;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.2);
+}
+
+.button:disabled {
+  color: var(--text-disabled);
+}
+
+.textfield {
+  user-select: text;
+}
+
+html[data-platform='win'] .textfield {
+  width: 220px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--control-border);
+  border-bottom-color: var(--strong-stroke);
+  border-radius: var(--radius);
+  background: var(--control-bg);
+}
+
+html[data-platform='win'] .textfield:hover {
+  background: var(--control-hover);
+}
+
+html[data-platform='win'] .textfield:focus {
+  background: #fff;
+  border-bottom: 2px solid var(--accent);
+}
+
+html[data-platform='mac'] .textfield {
+  width: 180px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+}
+
+html[data-platform='mac'] .textfield:focus {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.22),
+    0 0 0 3.5px rgba(0, 122, 255, 0.45);
+}
+
+/* ---------- Radios ---------- */
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--divider);
+}
+
+html[data-platform='win'] .radios {
+  gap: 12px;
+  padding: 16px 16px 18px 52px;
+}
+
+html[data-platform='mac'] .radios {
+  gap: 10px;
+  margin-left: 46px;
+  padding: 10px 14px 12px 0;
+}
+
+.radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.radio input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.radio-dot {
+  flex-shrink: 0;
+  border-radius: 50%;
+  transition: box-shadow 0.1s;
+}
+
+html[data-platform='win'] .radio-dot {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--strong-stroke);
+  background: rgba(0, 0, 0, 0.024);
+}
+
+html[data-platform='win'] .radio:hover:not(.is-disabled) .radio-dot {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+html[data-platform='win'] .radio input:checked + .radio-dot {
+  border-color: var(--accent);
+  background: #fff;
+  box-shadow: inset 0 0 0 4px var(--accent);
+}
+
+html[data-platform='mac'] .radio {
+  gap: 8px;
+}
+
+html[data-platform='mac'] .radio-dot {
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.22),
+    0 0.5px 1px rgba(0, 0, 0, 0.12);
+}
+
+html[data-platform='mac'] .radio input:checked + .radio-dot {
+  background: #fff;
+  box-shadow: inset 0 0 0 5px var(--accent);
+}
+
+.radio input:focus-visible + .radio-dot {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+html[data-platform='mac'] .radio input:focus-visible + .radio-dot {
+  outline: 3px solid rgba(0, 122, 255, 0.45);
+  outline-offset: 0;
+}
+
+.radio.is-disabled .row-title,
+.radio.is-disabled .row-desc {
+  color: var(--text-disabled);
+}
+
+.radio.is-disabled .radio-dot {
+  opacity: 0.5;
+}
+
+/* ---------- InfoBar ---------- */
+
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.infobar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.infobar-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.infobar-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.infobar-text strong {
+  font-weight: 600;
+}
+
+html[data-platform='win'] .infobar {
+  min-height: 44px;
+  padding: 11px 16px;
+}
+
+html[data-platform='win'] .infobar-icon {
+  margin-top: 2px;
+}
+
+html[data-platform='win'] .infobar-detail {
+  margin-left: 12px;
+}
+
+html[data-platform='win'] .infobar.is-warning {
+  background: #fff4ce;
+  border-color: rgba(0, 0, 0, 0.06);
+}
+
+html[data-platform='win'] .infobar.is-error {
+  background: #fde7e9;
+  border-color: rgba(0, 0, 0, 0.06);
+}
+
+html[data-platform='mac'] .infobar {
+  padding: 11px 14px;
+}
+
+html[data-platform='mac'] .infobar-icon {
+  align-self: center;
+}
+
+html[data-platform='mac'] .infobar-text strong {
+  display: block;
+}
+
+html[data-platform='mac'] .infobar-detail {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* The "In use" bar sits under the header with the same rhythm as cards. */
+html[data-platform='win'] .page > .infobar {
+  margin-bottom: 4px;
+}
+
+html[data-platform='mac'] .page > .infobar {
+  margin-top: 4px;
+}
+
+/* ---------- Camera card ---------- */
+
+.camera-card {
+  display: flex;
+  gap: 20px;
+  padding: 16px;
+}
+
+html[data-platform='mac'] .camera-card {
+  padding: 14px;
+}
+
+.camera-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.camera-side .row-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+html[data-platform='win'] .camera-side .row-desc {
+  font-size: var(--fs-small);
+}
+
+.camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.preview {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #1c1c1c;
+}
+
+html[data-platform='mac'] .preview {
+  border-radius: 8px;
+}
+
+.preview canvas {
+  display: block;
+}
+
+/* Sits under the box so it never crosses the outline. */
+.preview-message {
+  position: absolute;
+  inset: auto 0 10px;
+  padding: 0 12px;
+  text-align: center;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* With nothing drawn yet (off, starting, no camera), centre it. */
+.preview.is-empty .preview-message {
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Dialog ---------- */
+
+.dialog {
+  padding: 0;
+  border: 0;
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+html[data-platform='win'] .dialog {
+  width: 440px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 32px 64px rgba(0, 0, 0, 0.19), 0 2px 21px rgba(0, 0, 0, 0.15);
+}
+
+html[data-platform='win'] .dialog-body {
+  padding: 24px;
+}
+
+html[data-platform='win'] .dialog-title {
+  margin-bottom: 12px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+html[data-platform='win'] .dialog-actions {
+  display: flex;
+  gap: 8px;
+  padding: 24px;
+  border-top: 1px solid var(--card-border);
+  background: var(--bg);
+}
+
+html[data-platform='win'] .dialog-actions .button {
+  flex: 1;
+}
+
+html[data-platform='mac'] .dialog {
+  width: 280px;
+  border-radius: 12px;
+  background: #ececec;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 20px 50px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+html[data-platform='mac'] .dialog-body {
+  padding: 20px 16px 14px;
+}
+
+html[data-platform='mac'] .dialog-title {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+html[data-platform='mac'] .dialog-text {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+html[data-platform='mac'] .dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+
+html[data-platform='mac'] .dialog-actions .button {
+  width: 100%;
+  height: 28px;
+}
