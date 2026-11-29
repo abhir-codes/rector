@@ -27,9 +27,13 @@ interface Props {
   /** Shown when it's off, e.g. "Hand mouse is off". */
   offText: string
   status: TrackerStatus
+  /** Face only: show how close the mouth and eyebrows are to a click. */
+  meters?: boolean
 }
 
-export function CameraPreview({ subject, enabled, offText, status }: Props) {
+export function CameraPreview({ subject, enabled, offText, status, meters = false }: Props) {
+  const showMeters = useRef(meters)
+  showMeters.current = meters
   const canvas = useRef<HTMLCanvasElement>(null)
   const latest = useRef<PreviewFrame | null>(null)
   const [hasFrame, setHasFrame] = useState(false)
@@ -74,8 +78,10 @@ export function CameraPreview({ subject, enabled, offText, status }: Props) {
     ctx.clearRect(0, 0, WIDTH, HEIGHT)
     const f = latest.current
     const part = f ? (subject === 'hand' ? f.hand : f.face) : null
-    setHasFrame(part !== null)
-    if (!f || !part) return
+    // Something to draw only once the hand or face is actually in view.
+    const seen = !!part && (subject === 'hand' ? !!f?.hand?.points : !!f?.face?.outline)
+    setHasFrame(seen)
+    if (!f || !part || !seen) return
 
     // Fit the camera frame inside the preview without stretching it.
     const aspect = f.aspect || 4 / 3
@@ -125,8 +131,10 @@ export function CameraPreview({ subject, enabled, offText, status }: Props) {
         ctx.stroke()
       }
       if (anchor) dot(ctx, X(anchor[0]), Y(anchor[1]))
-      meter(ctx, 10, HEIGHT - 30, 'Mouth', mouth, threshold)
-      meter(ctx, 10, HEIGHT - 14, 'Eyebrows', brows, threshold)
+      if (showMeters.current) {
+        meter(ctx, 10, HEIGHT - 30, 'Mouth', mouth, threshold)
+        meter(ctx, 10, HEIGHT - 14, 'Eyebrows', brows, threshold)
+      }
     }
   }
 

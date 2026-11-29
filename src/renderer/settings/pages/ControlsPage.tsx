@@ -30,7 +30,11 @@ const ICONS: Record<ControlId, () => ReactNode> = {
 /** Controls with a page of their own settings. */
 const PAGES: Partial<Record<ControlId, PageId>> = {
   handMouse: 'handMouse',
-  voiceCommands: 'voice'
+  headMouse: 'headFace',
+  faceClicks: 'headFace',
+  voiceCommands: 'voice',
+  dictation: 'voice',
+  numbersGrid: 'voice'
 }
 
 export function ControlsPage(props: PageProps) {
@@ -40,17 +44,21 @@ export function ControlsPage(props: PageProps) {
   const describe = (id: ControlId): string => {
     switch (id) {
       case 'handMouse':
-        return `Your fingertip moves the ${words.cursor}. Pinch to click.`
+        return blockingConflict(settings, id)
+          ? `Turn off ${CONTROL_LABELS[blockingConflict(settings, id)!]} first. Both move the ${words.cursor}.`
+          : 'Move your hand like on a trackpad. Pinch to click.'
       case 'headMouse':
         return blockingConflict(settings, id)
           ? `Turn off ${CONTROL_LABELS[blockingConflict(settings, id)!]} first. Both move the ${words.cursor}.`
           : `Turn your head to move the ${words.cursor}.`
       case 'numbersGrid':
-        return 'Say “show numbers,” then a number to click it.'
+        return 'Say “show numbers” or “show grid,” then a number to click.'
       case 'voiceCommands':
-        return `Say “${settings.voice.wakeWord},” then a command like “close the Clock tab.”`
+        return settings.voice.startListening === 'holdKey'
+          ? 'Hold the talk key and say a command, like “scroll down.”'
+          : `Say “${settings.voice.wakeWord},” then a command, like “scroll down.”`
       case 'dictation':
-        return 'Talk to type in any app. Uses Wispr Flow if you have it.'
+        return 'Say “start typing,” then talk. Your words are typed into any app.'
       case 'faceClicks':
         return 'Open your mouth to click. Raise your eyebrows to right-click.'
     }

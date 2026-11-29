@@ -1464,3 +1464,67 @@ html[data-platform='mac'] .dialog-actions .button {
   width: 100%;
   height: 28px;
 }
+
+/* ---------- Voice status ---------- */
+
+.voice-status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.voice-status .run-dot {
+  display: inline-block;
+  transform: translateY(-1px);
+}
+
+.voice-status.is-off .run-dot,
+.voice-status.is-loading .run-dot {
+  background: var(--strong-stroke);
+}
+
+.voice-status.is-error {
+  color: var(--danger);
+}
+
+.voice-status.is-error .run-dot {
+  background: var(--danger);
+}
+
+/* ---------- What you can say ---------- */
+
+.phrases {
+  display: grid;
+  gap: 16px;
+}
+
+html[data-platform='win'] .phrases {
+  padding: 14px 16px 16px;
+}
+
+html[data-platform='mac'] .phrases {
+  padding: 10px 14px 12px;
+}
+
+.phrase-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.phrase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 5px 0;
+  border-top: 1px solid var(--divider);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.phrase-say {
+  color: var(--text);
+}
+
+.phrase-does {
+  color: var(--text-2);
+}

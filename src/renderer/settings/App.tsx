@@ -7,6 +7,7 @@ import { PAGE_IDS, type PageId, type PageProps, pageTitle, searchSettings } from
 import { ControlsPage } from './pages/ControlsPage'
 import { GeneralPage } from './pages/GeneralPage'
 import { HandMousePage } from './pages/HandMousePage'
+import { HeadFacePage } from './pages/HeadFacePage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { VoicePage } from './pages/VoicePage'
 import { useRector } from './use-rector'
@@ -14,6 +15,7 @@ import { useRector } from './use-rector'
 const NAV_ICONS: Record<PageId, () => ReactNode> = {
   controls: () => <Icon.Sliders size={16} />,
   handMouse: () => <Icon.Hand size={16} />,
+  headFace: () => <Icon.Head size={16} />,
   voice: () => <Icon.Mic size={16} />,
   privacy: () => <Icon.Shield size={16} />,
   general: () => <Icon.Gear size={16} />
@@ -30,7 +32,7 @@ interface Location {
 export function App() {
   const mac = window.rector.platform === 'darwin'
   const w = words(window.rector.platform)
-  const { settings, info, status, save } = useRector()
+  const { settings, info, status, voice, save } = useRector()
 
   const [history, setHistory] = useState<{ stack: Location[]; index: number }>({
     stack: [{ page: 'controls', key: 0 }],
@@ -89,7 +91,7 @@ export function App() {
   }
 
   const page = settings && (
-    <PageView page={here.page} props={{ settings, save, info, status, words: w, mac, go }} />
+    <PageView page={here.page} props={{ settings, save, info, status, voice, words: w, mac, go }} />
   )
 
   const search = (
@@ -118,7 +120,7 @@ export function App() {
       <AppMark />
       <div className="identity-text">
         <div className="identity-name">Rector</div>
-        <RunState settings={settings} status={status} info={info} trayWord={w.tray} />
+        <RunState settings={settings} status={status} voice={voice} info={info} trayWord={w.tray} />
       </div>
     </div>
   )
@@ -213,6 +215,8 @@ function PageView({ page, props }: { page: PageId; props: PageProps }) {
       return <ControlsPage {...props} />
     case 'handMouse':
       return <HandMousePage {...props} />
+    case 'headFace':
+      return <HeadFacePage {...props} />
     case 'voice':
       return <VoicePage {...props} />
     case 'privacy':
@@ -234,11 +238,13 @@ function AppMark({ small }: { small?: boolean }) {
 function RunState({
   settings,
   status,
+  voice,
   info,
   trayWord
 }: {
   settings: PageProps['settings'] | null
   status: PageProps['status']
+  voice: PageProps['voice']
   info: PageProps['info']
   trayWord: string
 }) {
@@ -254,7 +260,7 @@ function RunState({
     tone = 'idle'
     const until = new Date(info.pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     text = `Paused until ${until}`
-  } else if (info?.driverError || info?.accessibilityGranted === false || info?.cameraGranted === false || status.state === 'error') {
+  } else if (info?.driverError || info?.accessibilityGranted === false || info?.cameraGranted === false || status.state === 'error' || voice.state === 'error') {
     tone = 'bad'
     text = 'Needs attention'
   } else if (status.state === 'paused') {
@@ -263,6 +269,9 @@ function RunState({
   } else if (status.state === 'starting') {
     tone = 'idle'
     text = 'Starting the camera…'
+  } else if (voice.state === 'loading') {
+    tone = 'idle'
+    text = 'Starting voice…'
   }
 
   return (

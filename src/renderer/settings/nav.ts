@@ -1,11 +1,11 @@
 // Pages and the "Find a setting" index.
-import type { AppInfo, TrackerStatus } from '@shared/ipc'
+import type { AppInfo, TrackerStatus, VoiceStatus } from '@shared/ipc'
 import type { Settings } from '@shared/settings'
 import type { Words } from './copy'
 
-export type PageId = 'controls' | 'handMouse' | 'voice' | 'privacy' | 'general'
+export type PageId = 'controls' | 'handMouse' | 'headFace' | 'voice' | 'privacy' | 'general'
 
-export const PAGE_IDS: readonly PageId[] = ['controls', 'handMouse', 'voice', 'privacy', 'general']
+export const PAGE_IDS: readonly PageId[] = ['controls', 'handMouse', 'headFace', 'voice', 'privacy', 'general']
 
 export function pageTitle(page: PageId, mac: boolean): string {
   switch (page) {
@@ -13,6 +13,8 @@ export function pageTitle(page: PageId, mac: boolean): string {
       return 'Controls'
     case 'handMouse':
       return 'Hand mouse'
+    case 'headFace':
+      return mac ? 'Head & Face' : 'Head and face'
     case 'voice':
       return 'Voice'
     case 'privacy':
@@ -28,6 +30,7 @@ export interface PageProps {
   save: (next: Settings) => void
   info: AppInfo | null
   status: TrackerStatus
+  voice: VoiceStatus
   words: Words
   mac: boolean
   go: (page: PageId, anchor?: string) => void
@@ -51,16 +54,27 @@ const INDEX: readonly SearchEntry[] = [
   { page: 'controls', anchor: 'faceClicks', title: 'Face clicks', also: 'mouth eyebrows' },
   { page: 'handMouse', anchor: 'camera', title: 'Camera', also: 'webcam video preview box' },
   { page: 'handMouse', anchor: 'camera', title: 'Reset position', also: 'recenter center box' },
+  { page: 'handMouse', anchor: 'movement', title: 'Movement style', also: 'trackpad point relative absolute' },
+  { page: 'handMouse', anchor: 'speed', title: 'Speed', also: 'fast slow sensitivity tired arm' },
   { page: 'handMouse', anchor: 'hand', title: 'Hand', also: 'left right handed' },
   { page: 'handMouse', anchor: 'smoothing', title: 'Smoothing', also: 'shaky jitter delay' },
-  { page: 'handMouse', anchor: 'area', title: 'Hand area', also: 'speed sensitivity fast slow' },
+  { page: 'handMouse', anchor: 'area', title: 'Hand area', also: 'box point size' },
   { page: 'handMouse', anchor: 'pinchIndex', title: 'Pinch thumb and index finger', also: 'click gesture' },
   { page: 'handMouse', anchor: 'pinchMiddle', title: 'Pinch thumb and middle finger', also: 'right-click gesture' },
   { page: 'handMouse', anchor: 'pinchHold', title: 'Pinch and hold', also: 'drag gesture' },
   { page: 'handMouse', anchor: 'twoFingers', title: 'Raise two fingers and move', also: 'scroll gesture' },
   { page: 'handMouse', anchor: 'fist', title: 'Make a fist', also: 'pause gesture' },
+  { page: 'headFace', anchor: 'headSpeed', title: 'Head mouse speed', also: 'fast slow sensitivity' },
+  { page: 'headFace', anchor: 'headSmoothing', title: 'Head mouse smoothing', also: 'shaky jitter' },
+  { page: 'headFace', anchor: 'dwell', title: 'Dwell click', also: 'hold still click hover' },
+  { page: 'headFace', anchor: 'mouth', title: 'Open mouth', also: 'face click' },
+  { page: 'headFace', anchor: 'eyebrows', title: 'Raise eyebrows', also: 'face right-click' },
+  { page: 'headFace', anchor: 'sensitivity', title: 'Face click sensitivity', also: 'expression threshold' },
   { page: 'voice', anchor: 'startListening', title: 'Start listening', also: 'hold key push to talk' },
   { page: 'voice', anchor: 'wakeWord', title: 'Wake word', also: 'hey rector' },
+  { page: 'voice', anchor: 'holdKey', title: 'Hold key', also: 'right ctrl alt option push to talk' },
+  { page: 'voice', anchor: 'commands', title: 'What you can say', also: 'commands help list examples' },
+  { page: 'voice', anchor: 'dictationTips', title: 'Dictation', also: 'typing new line scratch that' },
   { page: 'voice', anchor: 'microphone', title: 'Microphone', also: 'mic audio input' },
   { page: 'voice', anchor: 'freeze', title: 'Freeze cursor while I talk', also: 'pointer' },
   { page: 'voice', anchor: 'aiHelper', title: 'AI helper', also: 'claude code codex chatgpt' },
