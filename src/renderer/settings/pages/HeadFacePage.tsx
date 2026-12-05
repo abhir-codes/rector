@@ -85,6 +85,7 @@ export function HeadFacePage(props: PageProps) {
             meters={faceOn}
             offText="Head mouse and Face clicks are off"
             status={status}
+            cameraOn={settings.general.cameraOn}
           />
           <div className="camera-side">
             <div className="row-title">Camera</div>

@@ -13,7 +13,7 @@ const LISTEN_OPTIONS = [
 ] as const
 
 /** Examples people can say, grouped the way they'd look for them. */
-const PHRASES: ReadonlyArray<{ title: string; items: ReadonlyArray<readonly [string, string]> }> = [
+const phrases = (mac: boolean): ReadonlyArray<{ title: string; items: ReadonlyArray<readonly [string, string]> }> => [
   {
     title: 'Click and scroll',
     items: [
@@ -29,7 +29,7 @@ const PHRASES: ReadonlyArray<{ title: string; items: ReadonlyArray<readonly [str
       ['copy · paste · undo · save', 'Common shortcuts'],
       ['press enter · press control shift T', 'Any key or shortcut'],
       ['go back · new tab · close tab', 'Browser'],
-      ['open YouTube · open Notepad', 'Open a site or an app'],
+      [mac ? 'open YouTube · open Notes' : 'open YouTube · open Notepad', 'Open a site or an app'],
       ['search for weather tomorrow', 'Search the web'],
       ['type see you soon', 'Type exactly those words']
     ]
@@ -41,6 +41,7 @@ const PHRASES: ReadonlyArray<{ title: string; items: ReadonlyArray<readonly [str
       ['start typing · stop typing', 'Dictation'],
       ['new line · scratch that', 'While dictating'],
       ['stop listening · wake up', 'Pause and resume voice'],
+      ['camera off · camera on', 'Close or open the camera'],
       ['cancel', 'Stop whatever is happening']
     ]
   }
@@ -84,6 +85,8 @@ export function VoicePage(props: PageProps) {
   const voiceOn = usesVoice(settings)
   let statusText: string
   if (!voiceOn) statusText = `Off. Turn on ${CONTROL_LABELS.voiceCommands}, ${CONTROL_LABELS.dictation}, or ${CONTROL_LABELS.numbersGrid} to use your voice.`
+  else if (!settings.general.microphoneOn) statusText = 'The microphone is off.'
+  else if (props.info?.paused) statusText = 'Paused.'
   else if (voice.state === 'loading') statusText = 'Starting…'
   else if (voice.state === 'error') statusText = voice.error ?? 'Voice isn’t working.'
   else if (voice.state === 'listening')
@@ -223,7 +226,7 @@ export function VoicePage(props: PageProps) {
 
       <Group title="What you can say" note={v.startListening === 'wakeWord' ? `Start each one with “${v.wakeWord}.”` : `Hold ${holdKeyName} while you say each one.`}>
         <div className="phrases" id="s-commands">
-          {PHRASES.map((section) => (
+          {phrases(mac).map((section) => (
             <div className="phrase-section" key={section.title} id={section.title.startsWith('Numbers') ? 's-dictationTips' : undefined}>
               <div className="phrase-title">{section.title}</div>
               {section.items.map(([say, does]) => (

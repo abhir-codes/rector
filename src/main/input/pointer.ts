@@ -103,7 +103,7 @@ export class Pointer {
         this.driver.click(cmd.button, cmd.count)
         break
       case 'scroll':
-        this.driver.scroll(cmd.notches)
+        this.driver.scroll(cmd.notches, cmd.horizontal === true)
         break
     }
   }

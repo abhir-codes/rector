@@ -5,9 +5,13 @@ import {
   DEFAULT_SETTINGS,
   type Settings,
   activeControls,
+  isWaiting,
+  needsCamera,
+  needsMicrophone,
   normalizeSettings,
   replaceControl,
-  toggleControl
+  toggleControl,
+  withDevice
 } from './settings'
 
 // The rules don't depend on which controls are built yet, so tests that need
@@ -126,5 +130,32 @@ describe('normalizeSettings', () => {
   it('trims and caps the wake word', () => {
     expect(normalizeSettings({ voice: { wakeWord: '   ' } }).voice.wakeWord).toBe('Hey Rector')
     expect(normalizeSettings({ voice: { wakeWord: ' Hi there ' } }).voice.wakeWord).toBe('Hi there')
+  })
+})
+
+describe('camera and microphone switches', () => {
+  it('are on by default and survive a reload', () => {
+    expect(DEFAULT_SETTINGS.general.cameraOn).toBe(true)
+    expect(DEFAULT_SETTINGS.general.microphoneOn).toBe(true)
+    const off = withDevice(withDevice(DEFAULT_SETTINGS, 'camera', false), 'microphone', false)
+    const reloaded = normalizeSettings(JSON.parse(JSON.stringify(off)))
+    expect(reloaded.general.cameraOn).toBe(false)
+    expect(reloaded.general.microphoneOn).toBe(false)
+  })
+
+  it('hold back only the controls that need the switched-off device', () => {
+    const s = withDevice(withOn('handMouse', 'voiceCommands'), 'camera', false)
+    expect(isWaiting(s, 'handMouse')).toBe(true)
+    expect(isWaiting(s, 'voiceCommands')).toBe(false)
+    expect(needsCamera(s)).toBe(false)
+    expect(needsMicrophone(s)).toBe(true)
+    // The controls themselves stay on, so switching the camera back resumes them.
+    expect(s.controls.handMouse).toBe(true)
+    expect(needsCamera(withDevice(s, 'camera', true))).toBe(true)
+  })
+
+  it('keep the camera closed when no camera control is on', () => {
+    expect(needsCamera(withOn('voiceCommands'))).toBe(false)
+    expect(needsMicrophone(withOn('handMouse'))).toBe(false)
   })
 })

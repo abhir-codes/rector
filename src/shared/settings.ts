@@ -104,6 +104,10 @@ export interface GeneralSettings {
   startAtLogin: boolean
   /** Camera for hand, head and face tracking. null = system default. */
   cameraId: string | null
+  /** Off closes the camera, whatever controls are on. Switched from the tray menu or Privacy. */
+  cameraOn: boolean
+  /** Off closes the microphone, whatever controls are on. */
+  microphoneOn: boolean
 }
 
 export interface Settings {
@@ -163,7 +167,9 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   general: {
     startAtLogin: false,
-    cameraId: null
+    cameraId: null,
+    cameraOn: true,
+    microphoneOn: true
   }
 }
 
@@ -183,8 +189,27 @@ export function blockingConflict(settings: Settings, id: ControlId): ControlId |
   return conflictsWith(id).find((other) => settings.controls[other]) ?? null
 }
 
+/** A control that is turned on uses the camera (it may still be waiting for the camera switch). */
 export const usesCamera = (s: Settings): boolean => activeControls(s).some((id) => CAMERA_CONTROLS.has(id))
+/** A control that is turned on uses the microphone (it may still be waiting for the microphone switch). */
 export const usesVoice = (s: Settings): boolean => activeControls(s).some((id) => VOICE_CONTROLS.has(id))
+
+/** The camera should be open right now (ignoring a pause). */
+export const needsCamera = (s: Settings): boolean => s.general.cameraOn && usesCamera(s)
+/** The microphone should be open right now (ignoring a pause). */
+export const needsMicrophone = (s: Settings): boolean => s.general.microphoneOn && usesVoice(s)
+
+/** Whether a turned-on control is held back because its camera or microphone is switched off. */
+export function isWaiting(s: Settings, id: ControlId): boolean {
+  return (CAMERA_CONTROLS.has(id) && !s.general.cameraOn) || (VOICE_CONTROLS.has(id) && !s.general.microphoneOn)
+}
+
+export type Device = 'camera' | 'microphone'
+
+export function withDevice(s: Settings, device: Device, on: boolean): Settings {
+  const key = device === 'camera' ? 'cameraOn' : 'microphoneOn'
+  return { ...s, general: { ...s.general, [key]: on } }
+}
 
 export type ToggleResult =
   | { kind: 'ok'; settings: Settings }
@@ -308,7 +333,9 @@ export function normalizeSettings(input: unknown, available: ReadonlySet<Control
     general: {
       startAtLogin: bool(general.startAtLogin, d.general.startAtLogin),
       // Older builds kept the camera under handMouse.
-      cameraId: str(general.cameraId) ?? str(hm.cameraId)
+      cameraId: str(general.cameraId) ?? str(hm.cameraId),
+      cameraOn: bool(general.cameraOn, d.general.cameraOn),
+      microphoneOn: bool(general.microphoneOn, d.general.microphoneOn)
     }
   }
 }

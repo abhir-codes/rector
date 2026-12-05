@@ -1,13 +1,55 @@
+import { CAMERA_CONTROLS, CONTROL_LABELS, VOICE_CONTROLS, activeControls, withDevice } from '@shared/settings'
 import { Icon } from '../icons'
 import type { PageProps } from '../nav'
-import { Button, Group, PageHeader, Row } from '../ui'
+import { Button, Group, PageHeader, Row, Toggle } from '../ui'
 
-export function PrivacyPage({ info, words, mac }: PageProps) {
+export function PrivacyPage({ settings, save, info, words, mac }: PageProps) {
   const allowed = <span className="value-text">Allowed</span>
+  const { cameraOn, microphoneOn } = settings.general
+  const active = activeControls(settings)
+  /** "Hand mouse can’t work until it’s back on." for the controls held back by a closed device. */
+  const waiting = (needs: ReadonlySet<string>): string => {
+    const ids = active.filter((id) => needs.has(id))
+    if (!ids.length) return ''
+    return ` ${ids.map((id) => CONTROL_LABELS[id]).join(' and ')} can’t work until it’s back on.`
+  }
 
   return (
     <>
       {!mac && <PageHeader title="Privacy" description={`What Rector sees, and what stays on this ${words.computer}.`} />}
+
+      <Group title="Camera and microphone" note={`Also in the Rector menu in the ${words.tray}`}>
+        <Row
+          anchor="cameraSwitch"
+          icon={<Icon.Camera />}
+          title="Use camera"
+          description={
+            cameraOn
+              ? 'Turn off to close the camera. Anything that needs it waits until it’s back on.'
+              : `The camera is closed.${waiting(CAMERA_CONTROLS)}`
+          }
+          control={
+            <Toggle label="Use camera" checked={cameraOn} onChange={(on) => save(withDevice(settings, 'camera', on))} />
+          }
+        />
+        <Row
+          anchor="microphoneSwitch"
+          icon={<Icon.Mic />}
+          title="Use microphone"
+          description={
+            microphoneOn
+              ? 'Turn off to close the microphone. Anything that needs it waits until it’s back on.'
+              : `The microphone is closed.${waiting(VOICE_CONTROLS)}`
+          }
+          control={
+            <Toggle
+              label="Use microphone"
+              checked={microphoneOn}
+              onChange={(on) => save(withDevice(settings, 'microphone', on))}
+            />
+          }
+        />
+      </Group>
 
       {mac && (
         <Group title="Permissions">

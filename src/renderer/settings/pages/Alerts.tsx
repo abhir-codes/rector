@@ -1,18 +1,70 @@
 // Problems that stop Rector from working, with the one action that fixes each.
-import { CONTROL_LABELS, CAMERA_CONTROLS, activeControls, usesCamera, usesVoice } from '@shared/settings'
+import {
+  CAMERA_CONTROLS,
+  CONTROL_LABELS,
+  type ControlId,
+  VOICE_CONTROLS,
+  activeControls,
+  needsCamera,
+  needsMicrophone,
+  withDevice
+} from '@shared/settings'
 import { Button, InfoBar } from '../ui'
 import type { PageProps } from '../nav'
 
-export function Alerts({ settings, info, status, voice, words, mac }: PageProps) {
+const names = (ids: ControlId[]): string => ids.map((id) => CONTROL_LABELS[id]).join(' and ')
+
+export function Alerts({ settings, save, info, status, voice, words, mac }: PageProps) {
   if (!info) return null
-  const cameraOn = usesCamera(settings)
-  const voiceOn = usesVoice(settings)
-  const cameraNames = activeControls(settings)
-    .filter((id) => CAMERA_CONTROLS.has(id))
-    .map((id) => CONTROL_LABELS[id])
-    .join(' and ')
+  const active = activeControls(settings)
+  const cameraControls = active.filter((id) => CAMERA_CONTROLS.has(id))
+  const micControls = active.filter((id) => VOICE_CONTROLS.has(id))
+  // Permission and device problems only matter while the device is meant to be open.
+  const cameraOn = needsCamera(settings) && !info.paused
+  const voiceOn = needsMicrophone(settings) && !info.paused
+  const cameraNames = names(cameraControls)
   const openSettings = mac ? 'Open System Settings…' : null
   const bars = []
+
+  if (info.paused) {
+    const until = info.pausedUntil
+      ? `until ${new Date(info.pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+      : 'until you resume'
+    bars.push(
+      <InfoBar key="paused" action={<Button onClick={() => window.rector.resume()}>Resume</Button>}>
+        <strong>Rector is paused {until}</strong>
+        <span className="infobar-detail">The camera and microphone are closed and no controls are working.</span>
+      </InfoBar>
+    )
+  }
+
+  if (cameraControls.length && !settings.general.cameraOn) {
+    bars.push(
+      <InfoBar
+        key="cameraOff"
+        action={<Button onClick={() => save(withDevice(settings, 'camera', true))}>Turn camera on</Button>}
+      >
+        <strong>The camera is off</strong>
+        <span className="infobar-detail">
+          {cameraNames} can’t work until it’s back on.
+        </span>
+      </InfoBar>
+    )
+  }
+
+  if (micControls.length && !settings.general.microphoneOn) {
+    bars.push(
+      <InfoBar
+        key="micOff"
+        action={<Button onClick={() => save(withDevice(settings, 'microphone', true))}>Turn microphone on</Button>}
+      >
+        <strong>The microphone is off</strong>
+        <span className="infobar-detail">
+          {names(micControls)} can’t work until it’s back on.
+        </span>
+      </InfoBar>
+    )
+  }
 
   if (mac && info.accessibilityGranted === false && !info.dryRun) {
     bars.push(
@@ -45,7 +97,7 @@ export function Alerts({ settings, info, status, voice, words, mac }: PageProps)
     )
   }
 
-  if (mac && settings.controls.voiceCommands && settings.voice.aiHelper !== 'none' && info.screenGranted === false) {
+  if (mac && voiceOn && settings.controls.voiceCommands && settings.voice.aiHelper !== 'none' && info.screenGranted === false) {
     bars.push(
       <InfoBar key="screen" kind="warning" action={<Button onClick={() => window.rector.openSystemSettings('screen')}>{openSettings}</Button>}>
         <strong>Allow screen recording for the AI helper</strong>

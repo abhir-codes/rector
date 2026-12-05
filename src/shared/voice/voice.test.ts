@@ -81,7 +81,7 @@ describe('parseCommand', () => {
     expect(mac('go back')).toMatchObject({ chord: { key: 'leftBracket', mods: ['meta'] } })
     expect(win('redo')).toMatchObject({ chord: { key: 'y', mods: ['ctrl'] } })
     expect(mac('redo')).toMatchObject({ chord: { key: 'z', mods: ['meta', 'shift'] } })
-    expect(mac('next track')).toEqual({ kind: 'unsupported', what: 'Next track' })
+    expect(mac('next track')).toEqual({ kind: 'press', chord: { key: 'nextTrack', mods: [] }, times: 1, label: 'Next track' })
     expect(win('Volume up three times')).toMatchObject({ chord: { key: 'volumeUp' }, times: 3 })
   })
 
@@ -164,5 +164,27 @@ describe('parseYesNo', () => {
     expect(parseYesNo('go ahead')).toBe(true)
     expect(parseYesNo('No.')).toBe(false)
     expect(parseYesNo('Maybe later.')).toBeNull()
+  })
+})
+
+describe('camera and microphone commands', () => {
+  const win = (t: string) => parseCommand(t, 'win32')
+
+  it('understand the usual ways of saying it', () => {
+    expect(win('camera off')).toEqual({ kind: 'device', device: 'camera', on: false })
+    expect(win('Turn off the camera.')).toEqual({ kind: 'device', device: 'camera', on: false })
+    expect(win('turn the webcam on')).toEqual({ kind: 'device', device: 'camera', on: true })
+    expect(win('switch on camera')).toEqual({ kind: 'device', device: 'camera', on: true })
+    expect(win('close the camera')).toEqual({ kind: 'device', device: 'camera', on: false })
+    expect(win('turn off the microphone')).toEqual({ kind: 'device', device: 'microphone', on: false })
+    expect(win('mic off')).toEqual({ kind: 'device', device: 'microphone', on: false })
+  })
+
+  it('work whichever voice control is on', () => {
+    expect(requiredControl(win('camera off'))).toBeNull()
+  })
+
+  it('leave opening the Camera app alone', () => {
+    expect(win('open camera')).toEqual({ kind: 'open', target: 'camera' })
   })
 })

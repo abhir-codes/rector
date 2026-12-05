@@ -100,13 +100,8 @@ export class ToolHost {
         const amount = Math.max(1, Math.min(30, Math.round(Number(a['amount'] ?? 5))))
         if (a['x'] !== undefined && a['y'] !== undefined) pointer.jumpTo(this.toScreen(a['x'], a['y']))
         this.ui.status('Scrolling…')
-        if (dir === 'left' || dir === 'right') {
-          keyboard.hold('shift', true)
-          pointer.apply([{ type: 'scroll', notches: dir === 'left' ? amount : -amount }])
-          keyboard.hold('shift', false)
-        } else {
-          pointer.apply([{ type: 'scroll', notches: dir === 'up' ? amount : -amount }])
-        }
+        const horizontal = dir === 'left' || dir === 'right'
+        pointer.apply([{ type: 'scroll', notches: dir === 'up' || dir === 'left' ? amount : -amount, horizontal }])
         return text('Scrolled.')
       }
       case 'open': {

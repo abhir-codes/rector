@@ -1,7 +1,7 @@
 // Rector main process: runs in the background with a tray icon. No window stays open.
 import { type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, session, shell, systemPreferences } from 'electron'
 import { type AppInfo, type HelperAvailability, IPC, type SystemSettingsPane } from '@shared/ipc'
-import { type Settings, usesCamera, usesVoice } from '@shared/settings'
+import { type Settings, needsCamera, needsMicrophone, withDevice } from '@shared/settings'
 import { CliAssistant } from './ai/assistant'
 import { handleAssetScheme, registerAssetScheme } from './assets'
 import { detectHelpers } from './helpers'
@@ -34,6 +34,10 @@ const SYSTEM_SETTINGS_URLS: Partial<Record<NodeJS.Platform, Partial<Record<Syste
 }
 
 registerAssetScheme()
+
+// Development only: keep test runs' settings apart from real ones.
+const testData = process.env['RECTOR_USER_DATA']
+if (testData && !app.isPackaged) app.setPath('userData', testData)
 
 // Development only: play a recording in as the microphone, to test voice without speaking.
 const fakeMic = process.env['RECTOR_FAKE_MIC']
@@ -76,6 +80,7 @@ async function boot(): Promise<void> {
     scanner,
     assistant,
     openSettings: () => showSettings(),
+    setDevice: (device, on) => void store.update((s) => withDevice(s, device, on)),
     dryRun
   })
   let helpers: HelperAvailability = { claudeCode: false, codex: false }
@@ -84,41 +89,47 @@ async function boot(): Promise<void> {
     refresh()
   }
 
-  let pausedUntil: number | null = null
+  /** A pause from the tray menu: until a time, or (until: null) until resumed. */
+  let paused: { until: number | null } | null = null
   let pauseTimer: NodeJS.Timeout | null = null
   let cameraAllowed = !isMac || systemPreferences.getMediaAccessStatus('camera') === 'granted'
 
   const tray = new AppTray({
     openSettings: showSettings,
-    pauseFor(minutes) {
-      pausedUntil = Date.now() + minutes * 60_000
+    pause(minutes) {
       if (pauseTimer) clearTimeout(pauseTimer)
-      pauseTimer = setTimeout(resume, minutes * 60_000)
+      pauseTimer = minutes === null ? null : setTimeout(resume, minutes * 60_000)
+      paused = { until: minutes === null ? null : Date.now() + minutes * 60_000 }
       refresh()
     },
     resume,
+    setDevice: (device, on) => void store.update((s) => withDevice(s, device, on)),
     quit: () => app.quit()
   })
 
   function resume(): void {
     if (pauseTimer) clearTimeout(pauseTimer)
     pauseTimer = null
-    pausedUntil = null
+    paused = null
     refresh()
   }
+
+  const updateTray = (): void =>
+    tray.update({ settings: store.get(), status: tracker.status(), voice: voice.status(), paused })
 
   function refresh(): void {
     const s = store.get()
     const canControl = drivers !== null || dryRun
-    const on = pausedUntil === null && canControl
-    const cameraOk = on && cameraAllowed
+    const on = paused === null && canControl
+    // The camera and microphone switches close the device itself, not just the controls.
+    const cameraOk = on && cameraAllowed && s.general.cameraOn
     tracker.configure({
       hand: cameraOk && s.controls.handMouse ? s.handMouse : null,
       head: cameraOk && s.controls.headMouse ? s.headMouse : null,
       faceClicks: cameraOk && s.controls.faceClicks ? s.faceClicks : null,
       cameraId: s.general.cameraId
     })
-    const voiceOn = on && usesVoice(s)
+    const voiceOn = on && needsMicrophone(s)
     voice.configure({
       enabled: voiceOn,
       microphoneId: s.voice.microphoneId,
@@ -127,9 +138,9 @@ async function boot(): Promise<void> {
     const aiAvailable = s.voice.aiHelper !== 'none' && helpers[s.voice.aiHelper]
     voiceControl.configure(s, voiceOn, aiAvailable)
     scanner?.setEnabled(voiceOn && s.controls.numbersGrid)
-    tray.update({ settings: s, status: tracker.status(), voice: voice.status(), pausedUntil })
+    updateTray()
     settingsWindow()?.webContents.send(IPC.appInfoChanged)
-    if (isMac && usesCamera(s) && !cameraAllowed) void askForCamera()
+    if (isMac && on && needsCamera(s) && !cameraAllowed) void askForCamera()
   }
 
   async function askForCamera(): Promise<void> {
@@ -155,7 +166,8 @@ async function boot(): Promise<void> {
           cameraGranted: isMac ? systemPreferences.getMediaAccessStatus('camera') === 'granted' : null,
           microphoneGranted: isMac ? systemPreferences.getMediaAccessStatus('microphone') === 'granted' : null,
           screenGranted: isMac ? systemPreferences.getMediaAccessStatus('screen') === 'granted' : null,
-          pausedUntil
+          paused: paused !== null,
+          pausedUntil: paused?.until ?? null
         }
       : null
   )
@@ -184,6 +196,9 @@ async function boot(): Promise<void> {
   ipcMain.on(IPC.quit, (e) => {
     if (fromSettings(e)) app.quit()
   })
+  ipcMain.on(IPC.resume, (e) => {
+    if (fromSettings(e)) resume()
+  })
   ipcMain.on(IPC.recenter, (e) => {
     if (fromSettings(e)) tracker.recenter()
   })
@@ -197,11 +212,11 @@ async function boot(): Promise<void> {
     settingsWindow()?.webContents.send(IPC.settingsChanged, s)
   })
   tracker.on('status', (status) => {
-    tray.update({ settings: store.get(), status, voice: voice.status(), pausedUntil })
+    updateTray()
     settingsWindow()?.webContents.send(IPC.trackerStatus, status)
   })
   voice.on('status', (status) => {
-    tray.update({ settings: store.get(), status: tracker.status(), voice: status, pausedUntil })
+    updateTray()
     settingsWindow()?.webContents.send(IPC.voiceStatus, status)
   })
   tracker.on('preview', (frame) => settingsWindow()?.webContents.send(IPC.preview, frame))

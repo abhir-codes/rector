@@ -21,6 +21,8 @@ export type Action =
   | { kind: 'numbers' }
   | { kind: 'hideOverlay' }
   | { kind: 'listening'; on: boolean }
+  /** The camera and microphone switches, as in the tray menu. */
+  | { kind: 'device'; device: 'camera' | 'microphone'; on: boolean }
   | { kind: 'cancel' }
   | { kind: 'help' }
   | { kind: 'settings' }
@@ -37,6 +39,7 @@ export function requiredControl(a: Action): 'voiceCommands' | 'dictation' | 'num
     case 'hideOverlay':
       return 'numbersGrid'
     case 'listening':
+    case 'device':
     case 'cancel':
     case 'help':
     case 'settings':
@@ -88,9 +91,9 @@ const SHORTCUTS: Record<string, Shortcut> = {
   volumeUp: { win: 'volumeUp', mac: 'volumeUp', label: 'Volume up' },
   volumeDown: { win: 'volumeDown', mac: 'volumeDown', label: 'Volume down' },
   mute: { win: 'volumeMute', mac: 'volumeMute', label: 'Mute' },
-  playPause: { win: 'playPause', mac: null, label: 'Play or pause' },
-  nextTrack: { win: 'nextTrack', mac: null, label: 'Next track' },
-  previousTrack: { win: 'prevTrack', mac: null, label: 'Previous track' }
+  playPause: { win: 'playPause', mac: 'playPause', label: 'Play or pause' },
+  nextTrack: { win: 'nextTrack', mac: 'nextTrack', label: 'Next track' },
+  previousTrack: { win: 'prevTrack', mac: 'prevTrack', label: 'Previous track' }
 }
 
 /** Phrases for each shortcut, after normalising. */
@@ -268,6 +271,17 @@ export function parseCommand(raw: string, platform: Platform): Action {
   if (/^(hide|close|remove) (the )?(grid|numbers|labels)$/.test(t)) return { kind: 'hideOverlay' }
   if (/^(stop|pause) listening$|^go to sleep$|^sleep$/.test(t)) return { kind: 'listening', on: false }
   if (/^(start|resume) listening$|^wake up$/.test(t)) return { kind: 'listening', on: true }
+  {
+    // "camera off", "turn off the camera", "switch the microphone off", "close the mic"
+    const m =
+      t.match(/^(?:turn |switch )?(?:the )?(camera|webcam|microphone|mic) (off|on)$/) ??
+      t.match(/^(?:turn|switch) (off|on) (?:the )?(camera|webcam|microphone|mic)$/)
+    const closed = t.match(/^(?:close|stop|disable) (?:the )?(camera|webcam|microphone|mic)$/)
+    if (m || closed) {
+      const [what, state] = m ? (/^(off|on)$/.test(m[1]!) ? [m[2]!, m[1]!] : [m[1]!, m[2]!]) : [closed![1]!, 'off']
+      return { kind: 'device', device: /camera|webcam/.test(what) ? 'camera' : 'microphone', on: state === 'on' }
+    }
+  }
   if (/^(cancel|never ?mind|stop|forget it|abort)$/.test(t)) return { kind: 'cancel' }
   if (/^(help|what can i say|show (me )?(the )?commands|commands)$/.test(t)) return { kind: 'help' }
   // "Open Windows settings" falls through to opening an app; plain "settings" means Rector's.

@@ -14,6 +14,7 @@ const MOUSEEVENTF_LEFTUP = 0x0004
 const MOUSEEVENTF_RIGHTDOWN = 0x0008
 const MOUSEEVENTF_RIGHTUP = 0x0010
 const MOUSEEVENTF_WHEEL = 0x0800
+const MOUSEEVENTF_HWHEEL = 0x1000
 const MOUSEEVENTF_VIRTUALDESK = 0x4000
 const MOUSEEVENTF_ABSOLUTE = 0x8000
 const WHEEL_DELTA = 120
@@ -161,11 +162,12 @@ export function createWindowsDrivers(): Drivers {
         for (let i = 0; i < count; i++) events.push(mouse(flags(button, true)), mouse(flags(button, false)))
         sendMouse(events)
       },
-      scroll(notches) {
-        const delta = Math.round(notches * WHEEL_DELTA)
+      scroll(notches, horizontal) {
+        // The horizontal wheel counts positive to the right; ours counts positive to the left.
+        const delta = Math.round((horizontal ? -notches : notches) * WHEEL_DELTA)
         if (delta === 0) return
         // mouseData is a DWORD; negative deltas are passed as their two's-complement value.
-        sendMouse([mouse(MOUSEEVENTF_WHEEL, delta >>> 0)])
+        sendMouse([mouse(horizontal ? MOUSEEVENTF_HWHEEL : MOUSEEVENTF_WHEEL, delta >>> 0)])
       }
     },
     keyboard: {

@@ -2,6 +2,7 @@
 // Coordinates are points with the origin at the top-left of the main display,
 // which matches Electron's screen coordinates.
 // Requires Accessibility permission (System Settings → Privacy & Security → Accessibility).
+import { execFile } from 'node:child_process'
 import koffi from 'koffi'
 import type { MouseButton } from '@shared/ipc'
 import type { KeyName, Modifier } from '@shared/keys'
@@ -39,7 +40,6 @@ const KC: Record<string, number> = {
   enter: 36, l: 37, j: 38, k: 40, comma: 43, slash: 44, n: 45, m: 46, period: 47,
   tab: 48, space: 49, backspace: 51, escape: 53,
   meta: 55, shift: 56, alt: 58, ctrl: 59,
-  volumeUp: 72, volumeDown: 73, volumeMute: 74,
   f1: 122, f2: 120, f3: 99, f4: 118, f5: 96, f6: 97, f7: 98, f8: 100, f9: 101, f10: 109, f11: 103, f12: 111,
   home: 115, pageUp: 116, delete: 117, end: 119, pageDown: 121,
   left: 123, right: 124, down: 125, up: 126
@@ -47,11 +47,56 @@ const KC: Record<string, number> = {
 
 const HOLD_KC: Record<HoldKey, number> = { rightCtrl: 62, rightAlt: 61 }
 
+// Volume and media keys aren't ordinary key codes on a Mac: posting kVK_VolumeUp does nothing.
+// Volume goes through AppleScript (no permission needed). Media keys are "system defined"
+// events, posted from a short-lived osascript so a mistake there can never crash Rector.
+const VOLUME_SCRIPT: Partial<Record<KeyName, string>> = {
+  volumeUp: 'set volume output volume ((output volume of (get volume settings)) + 6)',
+  volumeDown: 'set volume output volume ((output volume of (get volume settings)) - 6)',
+  volumeMute: 'set volume output muted (not (output muted of (get volume settings)))'
+}
+/** NX_KEYTYPE_PLAY, NX_KEYTYPE_NEXT, NX_KEYTYPE_PREVIOUS from IOKit's ev_keymap.h. */
+const MEDIA_KEY: Partial<Record<KeyName, number>> = { playPause: 16, nextTrack: 17, prevTrack: 18 }
+
+function mediaKeyScript(key: number): string {
+  // NSEventTypeSystemDefined (14), subtype 8 (NX_SUBTYPE_AUX_CONTROL_BUTTONS): down, then up.
+  return `ObjC.import('Cocoa'); ObjC.import('CoreGraphics');
+for (const down of [true, false]) {
+  const state = down ? 0xa : 0xb;
+  const e = $.NSEvent.otherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2(
+    14, { x: 0, y: 0 }, state << 8, 0, 0, null, 8, (${key} << 16) | (state << 8), -1);
+  $.CGEventPost(0, e.CGEvent);
+}`
+}
+
+function runOsascript(args: string[]): void {
+  execFile('osascript', args, { timeout: 5000 }, (err) => {
+    if (err) console.warn('[input] osascript failed:', err.message)
+  })
+}
+
+/** Returns true when the key was a volume or media key and has been handled. */
+function systemKey(key: KeyName): boolean {
+  const volume = VOLUME_SCRIPT[key]
+  if (volume) {
+    runOsascript(['-e', volume])
+    return true
+  }
+  const media = MEDIA_KEY[key]
+  if (media !== undefined) {
+    runOsascript(['-l', 'JavaScript', '-e', mediaKeyScript(media)])
+    return true
+  }
+  return false
+}
+
 export function createMacDrivers(): Drivers {
   const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
   const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
 
   const CGPoint = koffi.struct('CGPoint', { x: 'double', y: 'double' })
+  const CGEventCreate = cg.func('CGEventCreate', 'void *', ['void *'])
+  const CGEventGetLocation = cg.func('CGEventGetLocation', CGPoint, ['void *'])
   const CGEventCreateMouseEvent = cg.func('CGEventCreateMouseEvent', 'void *', ['void *', 'uint32', CGPoint, 'uint32'])
   // The "2" variant takes a fixed three wheels; the original is variadic, which breaks on Apple silicon.
   const CGEventCreateScrollWheelEvent2 = cg.func('CGEventCreateScrollWheelEvent2', 'void *', [
@@ -70,9 +115,18 @@ export function createMacDrivers(): Drivers {
   const CGEventPost = cg.func('CGEventPost', 'void', ['uint32', 'void *'])
   const CFRelease = cf.func('CFRelease', 'void', ['void *'])
 
-  let position = { x: 0, y: 0 }
   const held = { left: false, right: false }
-  let scrollRemainder = 0
+  const scrollRemainder = { vertical: 0, horizontal: 0 }
+
+  /** Where the pointer really is: someone may have moved the mouse or trackpad by hand. */
+  const cursorNow = (): { x: number; y: number } => {
+    const probe = CGEventCreate(null)
+    if (!probe) return { x: 0, y: 0 }
+    const p = CGEventGetLocation(probe) as { x: number; y: number }
+    CFRelease(probe)
+    return p
+  }
+  let position = cursorNow()
 
   const post = (type: number, button: number, clickState?: number): void => {
     const event = CGEventCreateMouseEvent(null, type, position, button)
@@ -83,6 +137,8 @@ export function createMacDrivers(): Drivers {
   }
 
   const press = (button: MouseButton, down: boolean, clickState = 1): void => {
+    // Mac mouse events carry a position, so take the real one instead of where Rector last put it.
+    position = cursorNow()
     held[button] = down
     if (button === 'left') post(down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, kCGMouseButtonLeft, clickState)
     else post(down ? kCGEventRightMouseDown : kCGEventRightMouseUp, kCGMouseButtonRight, clickState)
@@ -120,12 +176,16 @@ export function createMacDrivers(): Drivers {
           press(button, false, i)
         }
       },
-      scroll(notches) {
-        const pixels = notches * PIXELS_PER_NOTCH + scrollRemainder
+      scroll(notches, horizontal) {
+        const axis = horizontal ? 'horizontal' : 'vertical'
+        const pixels = notches * PIXELS_PER_NOTCH + scrollRemainder[axis]
         const whole = Math.trunc(pixels)
-        scrollRemainder = pixels - whole
+        scrollRemainder[axis] = pixels - whole
         if (whole === 0) return
-        const event = CGEventCreateScrollWheelEvent2(null, kCGScrollEventUnitPixel, 1, whole, 0, 0)
+        // Wheel 1 is vertical (positive = up), wheel 2 horizontal (positive = left).
+        const event = horizontal
+          ? CGEventCreateScrollWheelEvent2(null, kCGScrollEventUnitPixel, 2, 0, whole, 0)
+          : CGEventCreateScrollWheelEvent2(null, kCGScrollEventUnitPixel, 1, whole, 0, 0)
         if (!event) return
         CGEventPost(kCGHIDEventTap, event)
         CFRelease(event)
@@ -133,6 +193,7 @@ export function createMacDrivers(): Drivers {
     },
     keyboard: {
       tap(key, mods) {
+        if (systemKey(key)) return
         const flags = mods.reduce((f, m) => f | FLAG[m], 0n)
         for (const m of mods) keyEvent(code(m), true, flags)
         keyEvent(code(key), true, flags)
@@ -140,6 +201,10 @@ export function createMacDrivers(): Drivers {
         for (const m of [...mods].reverse()) keyEvent(code(m), false, 0n)
       },
       key(key, down) {
+        if (MEDIA_KEY[key] !== undefined || VOLUME_SCRIPT[key]) {
+          if (down) systemKey(key)
+          return
+        }
         keyEvent(code(key), down, null)
       },
       type(text) {

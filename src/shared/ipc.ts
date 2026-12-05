@@ -13,8 +13,8 @@ export type PointerCommand =
   | { type: 'moveBy'; dx: number; dy: number }
   | { type: 'button'; button: MouseButton; action: 'down' | 'up' }
   | { type: 'click'; button: MouseButton; count: 1 | 2 }
-  /** Scroll amount in wheel notches. Positive scrolls up. */
-  | { type: 'scroll'; notches: number }
+  /** Scroll amount in wheel notches. Positive scrolls up, or left when horizontal. */
+  | { type: 'scroll'; notches: number; horizontal?: boolean }
 
 export type TrackerState = 'off' | 'starting' | 'running' | 'paused' | 'error'
 
@@ -92,7 +92,9 @@ export interface AppInfo {
   microphoneGranted: boolean | null
   /** macOS only: whether screen recording is allowed (the AI helper needs screenshots). null elsewhere. */
   screenGranted: boolean | null
-  /** When a pause started from the tray menu ends (ms since epoch), or null. */
+  /** Everything is paused from the tray menu. */
+  paused: boolean
+  /** When that pause ends (ms since epoch), or null if it lasts until resumed. */
   pausedUntil: number | null
 }
 
@@ -149,6 +151,8 @@ export interface SettingsBridge {
   requestAccessibility(): void
   openSystemSettings(pane: SystemSettingsPane): void
   quit(): void
+  /** End a pause started from the tray menu. */
+  resume(): void
   recenterHand(): void
   setPreviewWanted(wanted: boolean): void
   onSettingsChanged(cb: (s: Settings) => void): () => void
@@ -200,6 +204,7 @@ export const IPC = {
   openSystemSettings: 'permissions:open-system-settings',
   trackerStatusGet: 'tracker:status-get',
   quit: 'app:quit',
+  resume: 'app:resume',
   recenter: 'hand:recenter',
   recentered: 'hand:recentered',
   previewWanted: 'preview:wanted',

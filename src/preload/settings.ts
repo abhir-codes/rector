@@ -20,6 +20,7 @@ const api: SettingsBridge = {
   requestAccessibility: () => ipcRenderer.send(IPC.requestAccessibility),
   openSystemSettings: (pane) => ipcRenderer.send(IPC.openSystemSettings, pane),
   quit: () => ipcRenderer.send(IPC.quit),
+  resume: () => ipcRenderer.send(IPC.resume),
   recenterHand: () => ipcRenderer.send(IPC.recenter),
   setPreviewWanted: (wanted) => ipcRenderer.send(IPC.previewWanted, wanted),
   onSettingsChanged: (cb) => subscribe<Settings>(IPC.settingsChanged, cb),

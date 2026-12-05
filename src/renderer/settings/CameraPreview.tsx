@@ -27,11 +27,13 @@ interface Props {
   /** Shown when it's off, e.g. "Hand mouse is off". */
   offText: string
   status: TrackerStatus
+  /** The camera switch (tray menu or Privacy). */
+  cameraOn: boolean
   /** Face only: show how close the mouth and eyebrows are to a click. */
   meters?: boolean
 }
 
-export function CameraPreview({ subject, enabled, offText, status, meters = false }: Props) {
+export function CameraPreview({ subject, enabled, offText, status, cameraOn, meters = false }: Props) {
   const showMeters = useRef(meters)
   showMeters.current = meters
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -141,6 +143,7 @@ export function CameraPreview({ subject, enabled, offText, status, meters = fals
   const visible = subject === 'hand' ? status.handVisible : status.faceVisible
   let message: string | null = null
   if (!enabled) message = offText
+  else if (!cameraOn) message = 'Camera is off'
   else if (status.state === 'starting') message = 'Starting the camera…'
   else if (status.state === 'error') message = 'Camera not available'
   else if (status.state === 'off') message = 'Paused'

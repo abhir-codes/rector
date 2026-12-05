@@ -79,6 +79,8 @@ const INDEX: readonly SearchEntry[] = [
   { page: 'voice', anchor: 'freeze', title: 'Freeze cursor while I talk', also: 'pointer' },
   { page: 'voice', anchor: 'aiHelper', title: 'AI helper', also: 'claude code codex chatgpt' },
   { page: 'voice', anchor: 'confirm', title: 'Confirm risky actions', also: 'safety ask delete send' },
+  { page: 'privacy', anchor: 'cameraSwitch', title: 'Use camera', also: 'camera off on turn off close webcam' },
+  { page: 'privacy', anchor: 'microphoneSwitch', title: 'Use microphone', also: 'microphone mic off on turn off mute' },
   { page: 'privacy', anchor: 'cameraPrivacy', title: 'Camera privacy', also: 'video' },
   { page: 'privacy', anchor: 'voicePrivacy', title: 'What leaves this computer', also: 'microphone data cloud' },
   { page: 'privacy', anchor: 'accessibility', title: 'Accessibility access', also: 'permission', macOnly: true },

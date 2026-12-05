@@ -110,7 +110,7 @@ export function HandMousePage(props: PageProps) {
 
       <Group>
         <div className="camera-card" id="s-camera">
-          <CameraPreview subject="hand" enabled={on} offText="Hand mouse is off" status={status} />
+          <CameraPreview subject="hand" enabled={on} offText="Hand mouse is off" status={status} cameraOn={settings.general.cameraOn} />
           <div className="camera-side">
             <div className="row-title">Camera</div>
             <p className="row-desc">

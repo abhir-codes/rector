@@ -2,7 +2,7 @@
 // the grid, asks yes/no questions, and keeps the voice bar up to date.
 import { type Display, screen, shell } from 'electron'
 import type { OverlayState, Rect, VoiceBarState } from '@shared/ipc'
-import { CONTROL_LABELS, type Settings } from '@shared/settings'
+import { CONTROL_LABELS, type Device, type Settings } from '@shared/settings'
 import { type Outcome, VoiceBrain, AWAIT_MS } from '@shared/voice/brain'
 import type { Action, Amount, OverlayCommand } from '@shared/voice/commands'
 import type { Keyboard, Pointer } from '../input'
@@ -45,6 +45,8 @@ interface Deps {
   scanner: TargetScanner | null
   assistant: Assistant | null
   openSettings: () => void
+  /** The camera and microphone switches from the tray menu. */
+  setDevice: (device: Device, on: boolean) => void
   dryRun: boolean
 }
 
@@ -255,14 +257,9 @@ export class VoiceController {
         return
       case 'scroll': {
         const notches = SCROLL_NOTCHES[a.amount] * a.times
-        if (a.direction === 'left' || a.direction === 'right') {
-          // Shift turns the wheel sideways in nearly every app.
-          keyboard.hold('shift', true)
-          pointer.apply([{ type: 'scroll', notches: a.direction === 'left' ? notches : -notches }])
-          keyboard.hold('shift', false)
-        } else {
-          pointer.apply([{ type: 'scroll', notches: a.direction === 'up' ? notches : -notches }])
-        }
+        const horizontal = a.direction === 'left' || a.direction === 'right'
+        const toStart = a.direction === 'up' || a.direction === 'left'
+        pointer.apply([{ type: 'scroll', notches: toStart ? notches : -notches, horizontal }])
         this.brief({ mode: 'heard', text: `Scroll ${a.direction}` })
         return
       }
@@ -310,6 +307,9 @@ export class VoiceController {
       case 'listening':
         this.setAsleep(!a.on)
         return
+      case 'device':
+        await this.switchDevice(a.device, a.on)
+        return
       case 'cancel':
         this.d.assistant?.cancel()
         this.answer(false)
@@ -337,6 +337,35 @@ export class VoiceController {
       case 'unknown':
         return
     }
+  }
+
+  private async switchDevice(device: Device, on: boolean): Promise<void> {
+    const s = this.settings
+    if (!s) return
+    const current = device === 'camera' ? s.general.cameraOn : s.general.microphoneOn
+    const name = device === 'camera' ? 'Camera' : 'Microphone'
+    if (current === on) {
+      this.brief({ mode: 'done', text: `${name} is already ${on ? 'on' : 'off'}` })
+      return
+    }
+    if (device === 'camera') {
+      this.d.setDevice('camera', on)
+      this.brief(
+        on ? { mode: 'done', text: 'Camera on' } : { mode: 'done', text: 'Camera off', detail: 'Say “camera on” to turn it back on' },
+        BAR_LONG_MS
+      )
+      return
+    }
+    // Voice can't turn the microphone back on, so check first.
+    const where = isMac ? 'the Rector icon in the menu bar' : 'the Rector icon in the taskbar'
+    if (!(await this.ask(`Turn off the microphone? To turn it back on, use ${where}.`))) {
+      this.brief({ mode: 'done', text: 'Microphone stays on' })
+      return
+    }
+    this.brief({ mode: 'done', text: 'Microphone off', detail: `Turn it back on from ${where}` }, BAR_LONG_MS)
+    // Leave the message up for a moment; switching off stops voice and clears the bar.
+    await sleep(1500)
+    this.d.setDevice('microphone', false)
   }
 
   private clickAt(p: P | null, button: 'left' | 'right', count: 1 | 2): void {

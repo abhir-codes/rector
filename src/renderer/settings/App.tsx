@@ -1,6 +1,6 @@
 // The settings window: sidebar with search and pages. Rector itself runs in the background.
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { activeControls } from '@shared/settings'
+import { activeControls, isWaiting, needsCamera, usesCamera, usesVoice } from '@shared/settings'
 import { words } from './copy'
 import { Icon } from './icons'
 import { PAGE_IDS, type PageId, type PageProps, pageTitle, searchSettings } from './nav'
@@ -253,14 +253,27 @@ function RunState({
   let tone: 'ok' | 'idle' | 'bad' = 'ok'
   let text = trayWord === 'menu bar' ? 'Running in the menu bar' : 'Running in the background'
 
-  if (activeControls(settings).length === 0) {
+  const active = activeControls(settings)
+  if (active.length === 0) {
     tone = 'idle'
     text = 'No controls turned on'
-  } else if (info?.pausedUntil) {
+  } else if (info?.paused) {
     tone = 'idle'
-    const until = new Date(info.pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    text = `Paused until ${until}`
-  } else if (info?.driverError || info?.accessibilityGranted === false || info?.cameraGranted === false || status.state === 'error' || voice.state === 'error') {
+    text = info.pausedUntil
+      ? `Paused until ${new Date(info.pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+      : 'Paused'
+  } else if (active.every((id) => isWaiting(settings, id))) {
+    tone = 'idle'
+    const cam = !settings.general.cameraOn && usesCamera(settings)
+    const mic = !settings.general.microphoneOn && usesVoice(settings)
+    text = cam && mic ? 'Camera and microphone are off' : cam ? 'Camera is off' : 'Microphone is off'
+  } else if (
+    info?.driverError ||
+    info?.accessibilityGranted === false ||
+    (info?.cameraGranted === false && needsCamera(settings)) ||
+    status.state === 'error' ||
+    voice.state === 'error'
+  ) {
     tone = 'bad'
     text = 'Needs attention'
   } else if (status.state === 'paused') {

@@ -7,8 +7,8 @@ export interface MouseDriver {
   moveTo(x: number, y: number): void
   button(button: MouseButton, down: boolean): void
   click(button: MouseButton, count: 1 | 2): void
-  /** Wheel notches; positive scrolls up. Fractions allowed. */
-  scroll(notches: number): void
+  /** Wheel notches; positive scrolls up (or left, when horizontal). Fractions allowed. */
+  scroll(notches: number, horizontal: boolean): void
 }
 
 /** Low-level keyboard control for one operating system. */
