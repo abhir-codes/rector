@@ -9,7 +9,8 @@ import {
   type Settings,
   VOICE_CONTROLS,
   activeControls,
-  isWaiting
+  isWaiting,
+  usesCamera
 } from '@shared/settings'
 import { trayIcon } from './icons'
 
@@ -19,6 +20,8 @@ export interface TrayActions {
   pause(minutes: number | null): void
   resume(): void
   setDevice(device: Device, on: boolean): void
+  /** Show or hide the camera view in the corner of the screen. */
+  setCameraView(show: boolean): void
   quit(): void
 }
 
@@ -76,6 +79,14 @@ export class AppTray {
           type: 'checkbox',
           checked: settings.general.cameraOn,
           click: (item) => this.actions.setDevice('camera', item.checked)
+        },
+        {
+          label: 'Show camera view',
+          type: 'checkbox',
+          checked: settings.cameraView.show,
+          // Only something to show while the camera is in use.
+          enabled: settings.general.cameraOn && usesCamera(settings),
+          click: (item) => this.actions.setCameraView(item.checked)
         },
         {
           label: 'Use microphone',

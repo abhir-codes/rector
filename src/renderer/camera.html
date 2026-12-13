@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*"
+    />
+    <title>Rector camera view</title>
+  </head>
+  <body>
+    <canvas id="view" aria-hidden="true"></canvas>
+    <div class="message" id="message" role="status"></div>
+    <div class="tools" id="tools">
+      <button type="button" id="smaller" aria-label="Smaller" title="Smaller">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+      </button>
+      <button type="button" id="bigger" aria-label="Bigger" title="Bigger">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+      </button>
+      <button type="button" id="close" aria-label="Hide camera view" title="Hide camera view">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+      </button>
+    </div>
+    <script type="module" src="./camera/main.ts"></script>
+  </body>
+</html>

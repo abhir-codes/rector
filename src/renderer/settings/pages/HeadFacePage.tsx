@@ -6,6 +6,7 @@ import {
   toggleControl
 } from '@shared/settings'
 import { CameraPreview } from '../CameraPreview'
+import { CameraViewRows } from '../CameraViewRows'
 import { Icon } from '../icons'
 import type { PageProps } from '../nav'
 import { Group, PageHeader, Row, Select, Slider, Toggle } from '../ui'
@@ -102,6 +103,10 @@ export function HeadFacePage(props: PageProps) {
             </div>
           </div>
         </div>
+      </Group>
+
+      <Group title="Camera view">
+        <CameraViewRows settings={settings} save={save} words={words} />
       </Group>
 
       <Group title="Head mouse" note="Sit about an arm’s length from the camera, with light on your face.">

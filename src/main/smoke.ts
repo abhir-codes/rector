@@ -1,11 +1,12 @@
-// Self-test, for checking a build on a machine nobody is sitting at (the GitHub workflow runs it
-// on Windows and on both kinds of Mac). Started with RECTOR_SMOKE_TEST=1, Rector runs in test
+// Self-test, for checking that a build starts all its parts (`npm run smoke`; it has only been run
+// on Windows so far). Started with RECTOR_SMOKE_TEST=1, Rector runs in test
 // mode with Chromium's fake camera and a recording as the microphone, checks that each part
 // really starts, prints one line of results, and quits: exit code 0 when everything passed.
 //
 // Nothing here touches the real mouse, keyboard, camera or microphone.
 import { writeFileSync } from 'node:fs'
 import { type BrowserWindow, app } from 'electron'
+import type { CameraView } from './camera-view'
 import type { Drivers } from './input'
 import type { TrackerHost } from './tracker-host'
 import type { Target } from './voice/controller'
@@ -25,6 +26,7 @@ interface Deps {
   voice: VoiceHost
   settingsWindow: () => BrowserWindow | null
   scanner: { scan(): Promise<Target[]> } | null
+  cameraView: CameraView
   /** Stops the camera, microphone and helper processes, as quitting normally does. */
   shutDown: () => void
 }
@@ -63,6 +65,12 @@ export async function runSmokeTest(d: Deps): Promise<void> {
     if (s.state === 'error') throw new Error(s.error)
     return s.state === 'running' && s.fps > 0 ? `${s.fps} fps` : null
   }, 90_000)
+
+  // Camera view: the window in the corner shows the camera picture.
+  results['cameraView'] = await waitFor(() => {
+    const { frames, pictures } = d.cameraView.seen
+    return d.cameraView.isVisible() && pictures > 5 ? `visible, ${frames} frames, ${pictures} pictures` : null
+  }, 30_000)
 
   // Speech: the model loads and the microphone page runs.
   results['speech'] = await waitFor(() => {

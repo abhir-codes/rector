@@ -321,3 +321,12 @@ export function PageHeader({ title, description, parent }: { title: string; desc
     </header>
   )
 }
+
+/** Rector's ring, as in the tray and menu bar. */
+export function AppMark({ small, tiny }: { small?: boolean; tiny?: boolean }) {
+  return (
+    <span className={`app-mark${small ? ' is-small' : ''}${tiny ? ' is-tiny' : ''}`} aria-hidden="true">
+      <span className="app-mark-ring" />
+    </span>
+  )
+}

@@ -6,11 +6,14 @@ import { Icon } from './icons'
 import { PAGE_IDS, type PageId, type PageProps, pageTitle, searchSettings } from './nav'
 import { ControlsPage } from './pages/ControlsPage'
 import { GeneralPage } from './pages/GeneralPage'
+import { HelpPage } from './pages/HelpPage'
 import { HandMousePage } from './pages/HandMousePage'
 import { HeadFacePage } from './pages/HeadFacePage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { VoicePage } from './pages/VoicePage'
+import { AppMark } from './ui'
 import { useRector } from './use-rector'
+import { Welcome } from './Welcome'
 
 const NAV_ICONS: Record<PageId, () => ReactNode> = {
   controls: () => <Icon.Sliders size={16} />,
@@ -18,7 +21,8 @@ const NAV_ICONS: Record<PageId, () => ReactNode> = {
   headFace: () => <Icon.Head size={16} />,
   voice: () => <Icon.Mic size={16} />,
   privacy: () => <Icon.Shield size={16} />,
-  general: () => <Icon.Gear size={16} />
+  general: () => <Icon.Gear size={16} />,
+  help: () => <Icon.Help size={16} />
 }
 
 interface Location {
@@ -40,6 +44,8 @@ export function App() {
   })
   const here = history.stack[history.index]!
   const [query, setQuery] = useState('')
+  /** The welcome, opened again from How to use. */
+  const [replaying, setReplaying] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const contentRef = useRef<HTMLElement>(null)
 
@@ -90,9 +96,31 @@ export function App() {
     go(page, anchor)
   }
 
+  const showWelcome = useCallback(() => setReplaying(true), [])
   const page = settings && (
-    <PageView page={here.page} props={{ settings, save, info, status, voice, words: w, mac, go }} />
+    <PageView page={here.page} props={{ settings, save, info, status, voice, words: w, mac, go, showWelcome }} />
   )
+
+  if (settings && (!settings.general.welcomeDone || replaying)) {
+    const finish = (): void => {
+      if (!settings.general.welcomeDone) save({ ...settings, general: { ...settings.general, welcomeDone: true } })
+      setReplaying(false)
+      go('help')
+    }
+    return (
+      <Welcome
+        settings={settings}
+        save={save}
+        info={info}
+        status={status}
+        voice={voice}
+        words={w}
+        mac={mac}
+        firstRun={!settings.general.welcomeDone}
+        onDone={finish}
+      />
+    )
+  }
 
   const search = (
     <div className="search" role="search">
@@ -223,15 +251,9 @@ function PageView({ page, props }: { page: PageId; props: PageProps }) {
       return <PrivacyPage {...props} />
     case 'general':
       return <GeneralPage {...props} />
+    case 'help':
+      return <HelpPage {...props} />
   }
-}
-
-function AppMark({ small }: { small?: boolean }) {
-  return (
-    <span className={`app-mark${small ? ' is-small' : ''}`} aria-hidden="true">
-      <span className="app-mark-ring" />
-    </span>
-  )
 }
 
 /** One honest line under the app name about what Rector is doing right now. */

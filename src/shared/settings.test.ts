@@ -5,10 +5,13 @@ import {
   DEFAULT_SETTINGS,
   type Settings,
   activeControls,
+  applyWelcomeChoice,
   isWaiting,
   needsCamera,
   needsMicrophone,
   normalizeSettings,
+  placeCameraView,
+  pointerChoice,
   replaceControl,
   toggleControl,
   withDevice
@@ -170,5 +173,59 @@ describe('hold-to-talk key', () => {
   it('keeps Right Command on a Mac but not on Windows', () => {
     expect(normalizeSettings({ voice: { holdKey: 'rightMeta' } }, undefined, 'darwin').voice.holdKey).toBe('rightMeta')
     expect(normalizeSettings({ voice: { holdKey: 'rightMeta' } }, undefined, 'win32').voice.holdKey).toBe('rightCtrl')
+  })
+})
+
+describe('welcome', () => {
+  it('shows once, then remembers it was finished', () => {
+    expect(normalizeSettings({}).general.welcomeDone).toBe(false)
+    expect(normalizeSettings({ general: { welcomeDone: true } }).general.welcomeDone).toBe(true)
+  })
+
+  it('turns on what was chosen and keeps other controls only if there is room', () => {
+    const s = applyWelcomeChoice(withOn('handMouse', 'dictation'), 'head', true)
+    expect(activeControls(s)).toEqual(['headMouse', 'voiceCommands'])
+    expect(pointerChoice(s)).toBe('head')
+
+    const kept = applyWelcomeChoice(withOn('handMouse', 'dictation'), 'hand', false)
+    expect(activeControls(kept)).toEqual(['handMouse', 'dictation'])
+
+    const none = applyWelcomeChoice(withOn('handMouse'), 'none', true)
+    expect(activeControls(none)).toEqual(['voiceCommands'])
+  })
+
+  it('gives head mouse a way to click', () => {
+    expect(applyWelcomeChoice(DEFAULT_SETTINGS, 'head', false).headMouse.dwellClick).toBe(true)
+    const withFace = applyWelcomeChoice(withOn('faceClicks'), 'head', false)
+    expect(withFace.controls.faceClicks).toBe(true)
+    expect(withFace.headMouse.dwellClick).toBe(false)
+  })
+})
+
+describe('camera view', () => {
+  const screen = { x: 0, y: 0, width: 1920, height: 1040 }
+  const right = { x: 1920, y: 0, width: 1280, height: 984 }
+
+  it('is off by default and keeps its size in range', () => {
+    const v = normalizeSettings({}).cameraView
+    expect(v.show).toBe(false)
+    expect(v.position).toBeNull()
+    expect(normalizeSettings({ cameraView: { width: 5000 } }).cameraView.width).toBe(560)
+    expect(normalizeSettings({ cameraView: { position: { x: 'a', y: 3 } } }).cameraView.position).toBeNull()
+  })
+
+  it('starts in the bottom-right corner, shaped like the camera', () => {
+    const view = { ...DEFAULT_SETTINGS.cameraView, width: 320 }
+    expect(placeCameraView(view, 16 / 9, [screen], screen)).toEqual({ x: 1584, y: 844, width: 320, height: 180 })
+  })
+
+  it('stays where it was moved, but never off the screen', () => {
+    const view = { ...DEFAULT_SETTINGS.cameraView, width: 320, position: { x: 2000, y: 100 } }
+    expect(placeCameraView(view, 4 / 3, [screen, right], screen)).toMatchObject({ x: 2000, y: 100 })
+    // Hanging off the right edge: pulled back in.
+    const edge = { ...view, position: { x: 3000, y: 100 } }
+    expect(placeCameraView(edge, 4 / 3, [screen, right], screen)).toMatchObject({ x: 2880, y: 100 })
+    // Its screen was unplugged: back to the corner.
+    expect(placeCameraView(view, 4 / 3, [screen], screen)).toMatchObject({ x: 1584, y: 784 })
   })
 })

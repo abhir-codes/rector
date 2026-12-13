@@ -3,9 +3,9 @@ import type { AppInfo, TrackerStatus, VoiceStatus } from '@shared/ipc'
 import type { Settings } from '@shared/settings'
 import type { Words } from './copy'
 
-export type PageId = 'controls' | 'handMouse' | 'headFace' | 'voice' | 'privacy' | 'general'
+export type PageId = 'controls' | 'handMouse' | 'headFace' | 'voice' | 'privacy' | 'general' | 'help'
 
-export const PAGE_IDS: readonly PageId[] = ['controls', 'handMouse', 'headFace', 'voice', 'privacy', 'general']
+export const PAGE_IDS: readonly PageId[] = ['controls', 'handMouse', 'headFace', 'voice', 'privacy', 'general', 'help']
 
 export function pageTitle(page: PageId, mac: boolean): string {
   switch (page) {
@@ -21,6 +21,8 @@ export function pageTitle(page: PageId, mac: boolean): string {
       return mac ? 'Privacy & Permissions' : 'Privacy'
     case 'general':
       return 'General'
+    case 'help':
+      return 'How to use'
   }
 }
 
@@ -34,6 +36,8 @@ export interface PageProps {
   words: Words
   mac: boolean
   go: (page: PageId, anchor?: string) => void
+  /** Go through the welcome again. */
+  showWelcome: () => void
 }
 
 interface SearchEntry {
@@ -54,6 +58,8 @@ const INDEX: readonly SearchEntry[] = [
   { page: 'controls', anchor: 'faceClicks', title: 'Face clicks', also: 'mouth eyebrows' },
   { page: 'handMouse', anchor: 'camera', title: 'Camera', also: 'webcam video preview box' },
   { page: 'handMouse', anchor: 'camera', title: 'Reset position', also: 'recenter center box' },
+  { page: 'handMouse', anchor: 'cameraView', title: 'Camera view', also: 'show camera view window corner see myself picture floating' },
+  { page: 'handMouse', anchor: 'cameraViewSize', title: 'Camera view size', also: 'bigger smaller resize window' },
   { page: 'handMouse', anchor: 'movement', title: 'Movement style', also: 'trackpad point relative absolute' },
   { page: 'handMouse', anchor: 'speed', title: 'Speed', also: 'fast slow sensitivity tired arm' },
   { page: 'handMouse', anchor: 'hand', title: 'Hand', also: 'left right handed' },
@@ -86,7 +92,9 @@ const INDEX: readonly SearchEntry[] = [
   { page: 'privacy', anchor: 'accessibility', title: 'Accessibility access', also: 'permission', macOnly: true },
   { page: 'general', anchor: 'startAtLogin', title: 'Start at sign-in', also: 'login startup boot open' },
   { page: 'general', anchor: 'version', title: 'Version', also: 'about' },
-  { page: 'general', anchor: 'quit', title: 'Quit Rector', also: 'exit close stop' }
+  { page: 'general', anchor: 'quit', title: 'Quit Rector', also: 'exit close stop' },
+  { page: 'help', anchor: 'welcome', title: 'Welcome tour', also: 'help tutorial guide start setup practise practice learn how to use' },
+  { page: 'help', anchor: 'welcome', title: 'How to use', also: 'help gestures commands troubleshooting not working' }
 ]
 
 export interface SearchResult {

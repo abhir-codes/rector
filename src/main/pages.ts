@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import type { BrowserWindow } from 'electron'
 
-export type Page = 'settings' | 'tracker' | 'listener' | 'overlay'
+export type Page = 'settings' | 'tracker' | 'listener' | 'overlay' | 'camera'
 
 export function preloadPath(page: Page): string {
   return join(__dirname, '../preload', `${page}.js`)

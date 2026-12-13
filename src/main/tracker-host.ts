@@ -29,6 +29,8 @@ export class TrackerHost extends EventEmitter<Events> {
   private ready = false
   private parts: TrackerParts = NONE
   private previewWanted = false
+  /** The camera view is open, and whether it shows the picture. */
+  private view = { open: false, picture: false }
   private lastStatus: TrackerStatus = TRACKER_OFF
   private restartTimer: NodeJS.Timeout | null = null
   /** Pointer commands are dropped while something else (a voice command) owns the cursor. */
@@ -74,6 +76,12 @@ export class TrackerHost extends EventEmitter<Events> {
 
   setPreviewWanted(wanted: boolean): void {
     this.previewWanted = wanted
+    this.pushConfig()
+  }
+
+  setCameraView(open: boolean, picture: boolean): void {
+    if (open === this.view.open && picture === this.view.picture) return
+    this.view = { open, picture }
     this.pushConfig()
   }
 
@@ -168,7 +176,8 @@ export class TrackerHost extends EventEmitter<Events> {
     const config: TrackerConfig = {
       ...this.parts,
       screenAspect: size.width / size.height,
-      preview: this.previewWanted
+      preview: this.previewWanted || this.view.open,
+      picture: this.view.open && this.view.picture
     }
     if (!trackerEnabled(config)) return
     this.win.webContents.send(IPC.trackerConfig, config)

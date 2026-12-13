@@ -1,6 +1,6 @@
 // Messages passed between the main process and Rector's windows:
 // settings (visible), tracker (hidden, camera), listener (hidden, microphone),
-// voice bar and overlay (click-through, always on top).
+// voice bar and overlay (click-through, always on top), and the optional camera view.
 import type { FaceClickSettings, HandMouseSettings, HeadMouseSettings, Settings } from './settings'
 
 export type MouseButton = 'left' | 'right'
@@ -37,10 +37,12 @@ export interface Rect {
   h: number
 }
 
-/** Outline-only preview for the settings window. All coordinates are mirrored, 0–1. */
+/** What the tracker sees, for the settings window and the camera view. All coordinates are mirrored, 0–1. */
 export interface PreviewFrame {
   /** Camera frame width / height. */
   aspect: number
+  /** A small mirrored JPEG of the camera picture. Only sent while the camera view shows the picture. */
+  image?: Uint8Array | null
   hand: {
     points: Array<[number, number]> | null
     /** The point Rector follows. */
@@ -66,8 +68,10 @@ export interface TrackerConfig {
   cameraId: string | null
   /** Width / height of the display being controlled. */
   screenAspect: number
-  /** Whether the settings window wants preview frames. */
+  /** Whether the settings window or the camera view wants preview frames. */
   preview: boolean
+  /** Whether preview frames should carry the camera picture (camera view only). */
+  picture: boolean
 }
 
 export const trackerEnabled = (c: TrackerConfig): boolean => !!(c.hand || c.head || c.faceClicks)
@@ -80,6 +84,8 @@ export interface HelperAvailability {
 export interface AppInfo {
   platform: NodeJS.Platform
   version: string
+  /** A built app, rather than `npm run dev` from a terminal. */
+  packaged: boolean
   /** Mouse control is simulated and only logged (RECTOR_DRY_RUN=1). */
   dryRun: boolean
   /** Why mouse and keyboard control can't work on this machine, if it can't. */
@@ -154,6 +160,12 @@ export interface SettingsBridge {
   /** macOS: ask for permission to use System Events (for "show numbers"). */
   requestAutomation(): void
   openSystemSettings(pane: SystemSettingsPane): void
+  /** macOS: ask for the camera or microphone (the system asks only once; after that, opens System Settings). */
+  requestMediaAccess(kind: 'camera' | 'microphone'): void
+  /** First-run welcome on macOS: hold the camera and microphone until the welcome has asked for them. */
+  setWelcomeHold(hold: boolean): void
+  /** Built app only: quit and open again (macOS applies some permissions only after a restart). */
+  restart(): void
   quit(): void
   /** End a pause started from the tray menu. */
   resume(): void
@@ -187,6 +199,32 @@ export interface ListenerBridge {
   /** 16 kHz mono samples. */
   audio(samples: Float32Array): void
   status(s: { state: 'off' | 'starting' | 'running' | 'error'; error?: string }): void
+}
+
+/** What the camera view shows besides the picture. */
+export interface CameraViewState {
+  status: TrackerStatus
+  /** Show the camera picture, or the outline only. */
+  picture: boolean
+  /** Hand mouse is on (the hand is drawn); otherwise the face is. */
+  subject: 'hand' | 'face'
+  /** The size can still grow or shrink. */
+  canGrow: boolean
+  canShrink: boolean
+}
+
+/** API exposed to the camera view window. */
+export interface CameraViewBridge {
+  readonly platform: NodeJS.Platform
+  onFrame(cb: (f: PreviewFrame) => void): () => void
+  onState(cb: (s: CameraViewState) => void): () => void
+  ready(): void
+  /** Hide the camera view (turns the setting off). */
+  close(): void
+  /** Bigger (1) or smaller (-1). */
+  resize(step: 1 | -1): void
+  /** Moving the window by dragging it: screen coordinates of the pointer. */
+  drag(phase: 'start' | 'move' | 'end', x: number, y: number): void
 }
 
 /** API exposed to the voice bar and overlay windows. */
@@ -227,5 +265,14 @@ export const IPC = {
   listenerStatus: 'listener:status',
   voiceBar: 'overlay:voice-bar',
   overlay: 'overlay:state',
-  overlayReady: 'overlay:ready'
+  overlayReady: 'overlay:ready',
+  requestMediaAccess: 'permissions:media',
+  welcomeHold: 'welcome:hold',
+  restart: 'app:restart',
+  cameraViewFrame: 'camera-view:frame',
+  cameraViewState: 'camera-view:state',
+  cameraViewReady: 'camera-view:ready',
+  cameraViewClose: 'camera-view:close',
+  cameraViewResize: 'camera-view:resize',
+  cameraViewDrag: 'camera-view:drag'
 } as const

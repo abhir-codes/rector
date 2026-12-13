@@ -1,5 +1,6 @@
 // Hidden page: reads the camera, finds the hand and/or face with MediaPipe, and turns them into
-// mouse actions. Video never leaves this page; only pointer commands and an outline preview do.
+// mouse actions. Only pointer commands and an outline preview leave this page, plus small still
+// pictures while the camera view (a window on this computer) shows the picture.
 import {
   FaceLandmarker,
   FilesetResolver,
@@ -17,6 +18,8 @@ const HAND_MODEL = 'rector-asset://mediapipe/models/hand_landmarker.task'
 const FACE_MODEL = 'rector-asset://mediapipe/models/face_landmarker.task'
 const FRAME_MS = 1000 / 30
 const PREVIEW_MS = 1000 / 15
+/** Width of the pictures sent to the camera view. */
+const PICTURE_WIDTH = 400
 const RETRY_MS = 4000
 
 let config: TrackerConfig | null = null
@@ -32,6 +35,8 @@ let loopTimer: number | null = null
 let retryTimer: number | null = null
 let lastVideoTime = -1
 let lastPreview = 0
+let encoding = false
+let snap: OffscreenCanvas | null = null
 let frames = 0
 let fpsWindowStart = performance.now()
 let fps = 0
@@ -191,15 +196,36 @@ function tick(): void {
     fps
   })
 
-  if (config.preview && now - lastPreview >= PREVIEW_MS) {
+  if (config.preview && !encoding && now - lastPreview >= PREVIEW_MS) {
     lastPreview = now
     const frame: PreviewFrame = {
       aspect: frameAspect(),
       hand: config.hand && hand ? hand.preview() : null,
       face: (config.head || config.faceClicks) && face ? face.preview() : null
     }
-    bridge.preview(frame)
+    if (config.picture) {
+      encoding = true
+      snapshot()
+        .then((image) => bridge.preview({ ...frame, image }))
+        .catch(() => bridge.preview(frame))
+        .finally(() => (encoding = false))
+    } else {
+      bridge.preview(frame)
+    }
   }
+}
+
+/** A small mirrored JPEG of the current camera frame, so it moves like a mirror. */
+async function snapshot(): Promise<Uint8Array> {
+  const w = PICTURE_WIDTH
+  const h = Math.round(w / frameAspect())
+  if (!snap || snap.width !== w || snap.height !== h) snap = new OffscreenCanvas(w, h)
+  const ctx = snap.getContext('2d')
+  if (!ctx) throw new Error('no canvas')
+  ctx.setTransform(-1, 0, 0, 1, w, 0)
+  ctx.drawImage(video, 0, 0, w, h)
+  const blob = await snap.convertToBlob({ type: 'image/jpeg', quality: 0.75 })
+  return new Uint8Array(await blob.arrayBuffer())
 }
 
 async function start(c: TrackerConfig, retrying = false): Promise<void> {

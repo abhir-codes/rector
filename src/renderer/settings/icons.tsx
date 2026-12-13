@@ -108,6 +108,37 @@ export const Icon = {
       <path d="M12 11v5.5M12 7.6v.01" />
     </Svg>
   ),
+  Help: (p: { size?: number }) => (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.5-2.8 4.3M12 17.6v.01" />
+    </Svg>
+  ),
+  Mouse: (p: { size?: number }) => (
+    <Svg {...p}>
+      <rect x="6" y="3" width="12" height="18" rx="6" />
+      <path d="M12 7v3.5" />
+    </Svg>
+  ),
+  CameraView: (p: { size?: number }) => (
+    <Svg {...p}>
+      <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
+      <rect x="12.5" y="12" width="6.5" height="5" rx="1" />
+    </Svg>
+  ),
+  /** A check in a filled circle: a task is done or a permission is allowed. */
+  Done: () => (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <circle cx="9" cy="9" r="9" fill="var(--success)" />
+      <path d="M5.2 9.3l2.5 2.5 5-5.2" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  /** An empty circle: a task not done yet. */
+  Todo: () => (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <circle cx="9" cy="9" r="8.25" fill="none" stroke="var(--strong-stroke)" strokeWidth="1.5" />
+    </svg>
+  ),
   Chevron: () => (
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
       <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />

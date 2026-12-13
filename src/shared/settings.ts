@@ -121,6 +121,19 @@ export interface GeneralSettings {
   cameraOn: boolean
   /** Off closes the microphone, whatever controls are on. */
   microphoneOn: boolean
+  /** The first-run welcome has been finished or skipped. */
+  welcomeDone: boolean
+}
+
+/** The small window in a corner of the screen that shows what the camera sees. */
+export interface CameraViewSettings {
+  show: boolean
+  /** Show the camera picture under the outline. Off shows the outline only. */
+  picture: boolean
+  /** Width in screen points. The height follows the camera's shape. */
+  width: number
+  /** Top-left corner in screen points, or null for the bottom-right corner of the main screen. */
+  position: { x: number; y: number } | null
 }
 
 export interface Settings {
@@ -131,6 +144,7 @@ export interface Settings {
   faceClicks: FaceClickSettings
   voice: VoiceSettings
   general: GeneralSettings
+  cameraView: CameraViewSettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -182,12 +196,20 @@ export const DEFAULT_SETTINGS: Settings = {
     startAtLogin: false,
     cameraId: null,
     cameraOn: true,
-    microphoneOn: true
+    microphoneOn: true,
+    welcomeDone: false
+  },
+  cameraView: {
+    show: false,
+    picture: true,
+    width: 280,
+    position: null
   }
 }
 
 export const AREA_RANGE = { min: 0.2, max: 0.9 } as const
 export const DWELL_RANGE = { min: 500, max: 2500 } as const
+export const CAMERA_VIEW_WIDTH = { min: 160, max: 560 } as const
 
 export function activeControls(settings: Settings): ControlId[] {
   return CONTROL_IDS.filter((id) => settings.controls[id])
@@ -304,6 +326,13 @@ export function normalizeSettings(
   const face = (raw.faceClicks ?? {}) as Partial<FaceClickSettings>
   const voice = (raw.voice ?? {}) as Partial<VoiceSettings>
   const general = (raw.general ?? {}) as Partial<GeneralSettings>
+  const view = (raw.cameraView ?? {}) as Partial<CameraViewSettings>
+  const pos = view.position
+  const coord = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null)
+  const position =
+    pos && typeof pos === 'object' && coord(pos.x) !== null && coord(pos.y) !== null
+      ? { x: coord(pos.x)!, y: coord(pos.y)! }
+      : null
 
   return {
     version: 1,
@@ -352,7 +381,77 @@ export function normalizeSettings(
       // Older builds kept the camera under handMouse.
       cameraId: str(general.cameraId) ?? str(hm.cameraId),
       cameraOn: bool(general.cameraOn, d.general.cameraOn),
-      microphoneOn: bool(general.microphoneOn, d.general.microphoneOn)
+      microphoneOn: bool(general.microphoneOn, d.general.microphoneOn),
+      welcomeDone: bool(general.welcomeDone, d.general.welcomeDone)
+    },
+    cameraView: {
+      show: bool(view.show, d.cameraView.show),
+      picture: bool(view.picture, d.cameraView.picture),
+      width: Math.round(num(view.width, d.cameraView.width, CAMERA_VIEW_WIDTH.min, CAMERA_VIEW_WIDTH.max)),
+      position
     }
+  }
+}
+
+/** What the welcome asks: how to move the pointer, and whether to use voice. */
+export type PointerChoice = 'hand' | 'head' | 'none'
+
+export function pointerChoice(s: Settings): PointerChoice {
+  return s.controls.handMouse ? 'hand' : s.controls.headMouse ? 'head' : 'none'
+}
+
+/**
+ * Apply the welcome's choices. Other controls stay as they were if there's room for them.
+ * Head mouse needs some way to click, so holding still clicks unless face clicks are on.
+ */
+export function applyWelcomeChoice(s: Settings, pointer: PointerChoice, voice: boolean): Settings {
+  const controls = { ...s.controls, handMouse: pointer === 'hand', headMouse: pointer === 'head', voiceCommands: voice }
+  const chosen = new Set<ControlId>(CONTROL_IDS.filter((id) => controls[id] && (id === 'handMouse' || id === 'headMouse' || id === 'voiceCommands')))
+  let room = MAX_ACTIVE_CONTROLS - chosen.size
+  for (const id of CONTROL_IDS) {
+    if (!controls[id] || chosen.has(id)) continue
+    if (room > 0 && !conflictsWith(id).some((other) => controls[other])) room--
+    else controls[id] = false
+  }
+  const headMouse = pointer === 'head' && !controls.faceClicks ? { ...s.headMouse, dwellClick: true } : s.headMouse
+  return { ...s, controls, headMouse }
+}
+
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const CORNER_MARGIN = 16
+
+/**
+ * Where the camera view goes. A saved spot is kept if the window's middle is still on a screen
+ * (moved fully onto it); otherwise, or with no saved spot, it goes in the bottom-right corner
+ * of the main screen.
+ */
+export function placeCameraView(view: CameraViewSettings, aspect: number, workAreas: readonly Box[], primary: Box): Box {
+  const width = Math.round(clamp(view.width, CAMERA_VIEW_WIDTH.min, CAMERA_VIEW_WIDTH.max))
+  const height = Math.round(width / (aspect > 0 ? aspect : 4 / 3))
+  const p = view.position
+  if (p) {
+    const cx = p.x + width / 2
+    const cy = p.y + height / 2
+    const area = workAreas.find((a) => cx >= a.x && cx < a.x + a.width && cy >= a.y && cy < a.y + a.height)
+    if (area) {
+      return {
+        x: Math.round(clamp(p.x, area.x, area.x + area.width - width)),
+        y: Math.round(clamp(p.y, area.y, area.y + area.height - height)),
+        width,
+        height
+      }
+    }
+  }
+  return {
+    x: primary.x + primary.width - width - CORNER_MARGIN,
+    y: primary.y + primary.height - height - CORNER_MARGIN,
+    width,
+    height
   }
 }

@@ -30,7 +30,8 @@ export default defineConfig({
           settings: resolve(root, 'src/preload/settings.ts'),
           tracker: resolve(root, 'src/preload/tracker.ts'),
           listener: resolve(root, 'src/preload/listener.ts'),
-          overlay: resolve(root, 'src/preload/overlay.ts')
+          overlay: resolve(root, 'src/preload/overlay.ts'),
+          camera: resolve(root, 'src/preload/camera.ts')
         }
       }
     }
@@ -44,7 +45,8 @@ export default defineConfig({
           settings: resolve(root, 'src/renderer/settings.html'),
           tracker: resolve(root, 'src/renderer/tracker.html'),
           listener: resolve(root, 'src/renderer/listener.html'),
-          overlay: resolve(root, 'src/renderer/overlay.html')
+          overlay: resolve(root, 'src/renderer/overlay.html'),
+          camera: resolve(root, 'src/renderer/camera.html')
         }
       }
     }
