@@ -41,19 +41,25 @@ nsis:
   artifactName: Rector-Setup-${version}.${ext}
 
 mac:
+  # Builds for the Mac it runs on (Apple silicon or Intel). The native parts (mouse control,
+  # speech) are installed per chip by npm, so each chip needs its own build on its own kind of
+  # Mac; the GitHub workflow builds both.
   target:
     - target: dmg
-      arch: [arm64, x64]
   category: public.app-category.utilities
   icon: build/icon.png
-  # Unsigned builds: macOS asks to confirm the first time (right-click › Open).
-  identity: null
+  # Ad-hoc signed ("-"): Apple silicon refuses to run unsigned code, and permissions such as
+  # Accessibility don't stick without a signature. It isn't notarized, so the first time macOS
+  # asks to confirm: System Settings › Privacy & Security › Open Anyway.
+  identity: '-'
   hardenedRuntime: false
+  gatekeeperAssess: false
   extendInfo:
     # A menu-bar app: no Dock icon.
     LSUIElement: true
     NSCameraUsageDescription: Rector uses the camera to follow your hand or head. Video never leaves this Mac.
     NSMicrophoneUsageDescription: Rector listens for voice commands. Speech is understood on this Mac and never sent anywhere.
+    NSAppleEventsUsageDescription: Rector asks System Events where buttons and links are, so you can click them by number.
 
 dmg:
   artifactName: Rector-${version}-${arch}.${ext}

@@ -43,7 +43,7 @@ for (const c of '0123456789') VK[c] = c.charCodeAt(0)
 
 const EXTENDED = new Set([0x2e, 0x26, 0x28, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0x5b, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb3])
 
-const HOLD_VK: Record<HoldKey, number> = { rightCtrl: 0xa3, rightAlt: 0xa5 }
+const HOLD_VK: Record<HoldKey, number> = { rightCtrl: 0xa3, rightAlt: 0xa5, rightMeta: 0x5c }
 
 interface MouseInput {
   dx: number
@@ -143,6 +143,17 @@ export function createWindowsDrivers(): Drivers {
   })
 
   return {
+    selfTest() {
+      const width = GetSystemMetrics(SM_CXVIRTUALSCREEN) as number
+      const scan = MapVirtualKeyW(VK['a']!, MAPVK_VK_TO_VSC) as number
+      GetAsyncKeyState(HOLD_VK.rightCtrl)
+      // Building the events checks the structure layout; SendInput is never called.
+      keyEvent('enter', true)
+      unicode(0x41, true)
+      if (inputSize !== (process.arch === 'ia32' ? 28 : 40)) throw new Error(`INPUT is ${inputSize} bytes`)
+      if (!width || !scan) throw new Error('user32 returned nothing')
+      return `user32 ok, desktop ${width}px wide`
+    },
     mouse: {
       moveTo(x, y) {
         const left = GetSystemMetrics(SM_XVIRTUALSCREEN) as number

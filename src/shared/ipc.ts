@@ -92,13 +92,15 @@ export interface AppInfo {
   microphoneGranted: boolean | null
   /** macOS only: whether screen recording is allowed (the AI helper needs screenshots). null elsewhere. */
   screenGranted: boolean | null
+  /** macOS only: whether "show numbers" may use System Events. 'unknown' until first used. null elsewhere. */
+  automation: 'granted' | 'denied' | 'unknown' | null
   /** Everything is paused from the tray menu. */
   paused: boolean
   /** When that pause ends (ms since epoch), or null if it lasts until resumed. */
   pausedUntil: number | null
 }
 
-export type SystemSettingsPane = 'camera' | 'accessibility' | 'microphone' | 'screen'
+export type SystemSettingsPane = 'camera' | 'accessibility' | 'microphone' | 'screen' | 'automation'
 
 // ---------- Voice ----------
 
@@ -149,6 +151,8 @@ export interface SettingsBridge {
   saveSettings(settings: Settings): Promise<Settings>
   detectHelpers(): Promise<HelperAvailability>
   requestAccessibility(): void
+  /** macOS: ask for permission to use System Events (for "show numbers"). */
+  requestAutomation(): void
   openSystemSettings(pane: SystemSettingsPane): void
   quit(): void
   /** End a pause started from the tray menu. */
@@ -201,6 +205,7 @@ export const IPC = {
   settingsChanged: 'settings:changed',
   helpersDetect: 'helpers:detect',
   requestAccessibility: 'permissions:accessibility',
+  requestAutomation: 'permissions:automation',
   openSystemSettings: 'permissions:open-system-settings',
   trackerStatusGet: 'tracker:status-get',
   quit: 'app:quit',

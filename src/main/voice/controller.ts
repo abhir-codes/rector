@@ -2,7 +2,7 @@
 // the grid, asks yes/no questions, and keeps the voice bar up to date.
 import { type Display, screen, shell } from 'electron'
 import type { OverlayState, Rect, VoiceBarState } from '@shared/ipc'
-import { CONTROL_LABELS, type Device, type Settings } from '@shared/settings'
+import { CONTROL_LABELS, type Device, type Settings, holdKeyLabel } from '@shared/settings'
 import { type Outcome, VoiceBrain, AWAIT_MS } from '@shared/voice/brain'
 import type { Action, Amount, OverlayCommand } from '@shared/voice/commands'
 import type { Keyboard, Pointer } from '../input'
@@ -64,6 +64,25 @@ const BAR_LONG_MS = 6000
 const QUESTION_MS = 20000
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/** What to say when the screen couldn't be read for "show numbers" (macOS permissions). */
+const SCAN_PROBLEMS = {
+  automation: {
+    mode: 'error',
+    text: 'Rector needs permission to find things on screen',
+    detail: 'Open Rector settings › Privacy and allow System Events. Until then, say “show grid”.'
+  },
+  accessibility: {
+    mode: 'error',
+    text: 'Rector needs Accessibility access',
+    detail: 'Open Rector settings › Privacy to allow it. Until then, say “show grid”.'
+  },
+  timeout: {
+    mode: 'error',
+    text: 'That took too long',
+    detail: 'If your Mac asked for permission, allow it, then say “show numbers” again.'
+  }
+} as const satisfies Record<string, VoiceBarState>
 const isMac = process.platform === 'darwin'
 
 export class VoiceController {
@@ -166,8 +185,8 @@ export class VoiceController {
     this.holding = on
     if (!this.enabled) return
     if (on) {
-      const key = this.settings?.voice.holdKey === 'rightAlt' ? (isMac ? 'right Option' : 'right Alt') : isMac ? 'right Control' : 'right Ctrl'
-      this.showBar({ mode: 'listening', text: 'Listening…', detail: `Let go of ${key} when you're done` })
+      const key = holdKeyLabel(this.settings?.voice.holdKey ?? 'rightCtrl', process.platform)
+      this.showBar({ mode: 'listening', text: 'Listening…', detail: `Let go of ${key} when you’re done` })
     } else if (this.bar.mode === 'listening') {
       this.showBar({ mode: 'working', text: 'One moment…' })
     }
@@ -413,6 +432,12 @@ export class VoiceController {
       items = await scanner.scan()
     } catch (err) {
       console.error('[numbers]', err)
+      const problem = (err as { problem?: string }).problem
+      if (problem) {
+        this.d.overlays.showOverlay({ kind: 'hidden' })
+        this.brief(SCAN_PROBLEMS[problem as keyof typeof SCAN_PROBLEMS], 9000)
+        return
+      }
       items = []
     }
     // Only what's on the display being shown.

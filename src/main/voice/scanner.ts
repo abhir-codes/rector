@@ -18,6 +18,26 @@ function scriptPath(name: string): string {
 
 const SCAN_TIMEOUT_MS = 6000
 
+/** Why "show numbers" couldn't look at the screen, when it's something the person can fix. */
+export type ScanProblem = 'automation' | 'accessibility' | 'timeout'
+
+/** An error that says what went wrong in terms the voice bar can explain. */
+export class ScanError extends Error {
+  constructor(
+    message: string,
+    readonly problem: ScanProblem | null
+  ) {
+    super(message)
+  }
+}
+
+/** macOS reports missing permissions as numbered Apple event errors. */
+function macProblem(text: string): ScanProblem | null {
+  if (/-1743|not authori[sz]ed to send apple events/i.test(text)) return 'automation'
+  if (/-25211|-1719|assistive access/i.test(text)) return 'accessibility'
+  return null
+}
+
 /** Windows: keeps uia-scan.ps1 running while Numbers and grid is on. */
 class WindowsScanner implements TargetScanner {
   private child: ChildProcess | null = null
@@ -111,11 +131,16 @@ class WindowsScanner implements TargetScanner {
 class MacScanner implements TargetScanner {
   scan(): Promise<Target[]> {
     return new Promise((resolve, reject) => {
-      execFile('osascript', ['-l', 'JavaScript', scriptPath('ax-scan.js')], { timeout: SCAN_TIMEOUT_MS }, (err, stdout) => {
-        if (err) return reject(err)
+      execFile('osascript', ['-l', 'JavaScript', scriptPath('ax-scan.js')], { timeout: SCAN_TIMEOUT_MS }, (err, stdout, stderr) => {
+        if (err) {
+          // Killed by the timeout: usually macOS asking for permission the first time.
+          if (err.killed) return reject(new ScanError('scan timed out', 'timeout'))
+          const text = `${err.message} ${stderr}`
+          return reject(new ScanError(text, macProblem(text)))
+        }
         try {
           const result = JSON.parse(stdout.trim()) as ScanResult
-          if (!result.ok) return reject(new Error(result.error ?? 'scan failed'))
+          if (!result.ok) return reject(new ScanError(result.error ?? 'scan failed', macProblem(result.error ?? '')))
           resolve((result.items ?? []).map(({ x, y, w, h }) => ({ x, y, w, h })))
         } catch (e) {
           reject(e)
@@ -123,6 +148,25 @@ class MacScanner implements TargetScanner {
       })
     })
   }
+}
+
+/**
+ * macOS: ask once for permission to use System Events (it shows the system prompt the first time).
+ * Resolves true when allowed. No short timeout: the prompt waits for the person.
+ */
+export function checkAutomation(): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(
+      'osascript',
+      ['-e', 'tell application "System Events" to count processes'],
+      { timeout: 120_000 },
+      (err, _stdout, stderr) => {
+        if (!err) return resolve(true)
+        console.warn('[numbers] System Events check failed:', err.message, stderr)
+        resolve(false)
+      }
+    )
+  })
 }
 
 export interface ManagedScanner extends TargetScanner {

@@ -159,3 +159,16 @@ describe('camera and microphone switches', () => {
     expect(needsMicrophone(withOn('handMouse'))).toBe(false)
   })
 })
+
+describe('hold-to-talk key', () => {
+  it('defaults to a key every keyboard has', () => {
+    // MacBook keyboards have no right Control key.
+    expect(normalizeSettings({}, undefined, 'darwin').voice.holdKey).toBe('rightAlt')
+    expect(normalizeSettings({}, undefined, 'win32').voice.holdKey).toBe('rightCtrl')
+  })
+
+  it('keeps Right Command on a Mac but not on Windows', () => {
+    expect(normalizeSettings({ voice: { holdKey: 'rightMeta' } }, undefined, 'darwin').voice.holdKey).toBe('rightMeta')
+    expect(normalizeSettings({ voice: { holdKey: 'rightMeta' } }, undefined, 'win32').voice.holdKey).toBe('rightCtrl')
+  })
+})

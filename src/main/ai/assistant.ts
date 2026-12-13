@@ -14,6 +14,7 @@ import type { TrackerHost } from '../tracker-host'
 import type { Assistant, AssistantUI } from '../voice/controller'
 import { ToolHost, displayUnderCursor } from './tool-host'
 import type { BridgeRequest, BridgeResponse } from './tools-spec'
+import { findCli, pathFor } from './cli-path'
 
 const RUN_LIMIT_MS = 6 * 60_000
 const isWin = process.platform === 'win32'
@@ -88,6 +89,8 @@ export class CliAssistant implements Assistant {
     // Use the account the CLI is signed in with, never an API key that happens to be set.
     delete env['ANTHROPIC_API_KEY']
     delete env['ELECTRON_RUN_AS_NODE']
+    // Started from Finder, the PATH is bare; give the tool the one the person's terminal has.
+    if (!isWin) env['PATH'] = await pathFor(exe)
 
     let args: string[]
     let resultFile: string | null = null
@@ -152,11 +155,15 @@ export class CliAssistant implements Assistant {
 }
 
 function buildPrompt(request: string, confirm: boolean): string {
+  const mac = process.platform === 'darwin'
   return [
     "You are Rector's AI helper. The person using this computer can't use their hands and controls it by voice.",
     `They asked: "${request}"`,
     '',
     'Do it on their computer using only the rector tools. Start with a screenshot, act, then take another screenshot to check it worked. Coordinates are pixels in the latest screenshot.',
+    mac
+      ? 'This is a Mac. In key names, mod is Command (mod+c copies, mod+tab switches apps, mod+space opens Spotlight).'
+      : 'This is a Windows PC. In key names, mod is Ctrl (mod+c copies, alt+tab switches apps, meta opens Start).',
     'Prefer the keyboard when it is reliable (e.g. mod+l to reach a browser address bar). Open websites with the open tool and a full https:// address.',
     confirm
       ? 'Before anything that sends a message, posts, buys, deletes, or cannot be undone, call ask with a short yes/no question. If they say no, stop.'
@@ -218,9 +225,8 @@ function runCli(
       const line = [exe, ...args].map(quoteWin).join(' ')
       child = spawn(line, { cwd, env, shell: true, windowsHide: true })
     } else if (!isWin) {
-      // Apps started from Finder have a bare PATH; the login shell knows where node and the CLI are.
-      const shell = process.env['SHELL'] || '/bin/zsh'
-      child = spawn(shell, ['-lc', `exec "$0" "$@"`, exe, ...args], { cwd, env, detached: true })
+      // Its own process group, so cancelling stops everything it started.
+      child = spawn(exe, args, { cwd, env, detached: true })
     } else {
       child = spawn(exe, args, { cwd, env, windowsHide: true })
     }
@@ -307,8 +313,7 @@ export function locate(command: string): Promise<string | null> {
         resolve(lines.find((l) => /\.exe$/i.test(l)) ?? lines.find((l) => /\.(cmd|bat)$/i.test(l)) ?? null)
       })
     } else {
-      const shell = process.env['SHELL'] || '/bin/zsh'
-      execFile(shell, ['-lc', `command -v ${command}`], { timeout: 5000 }, (err, out) => resolve(err ? null : out.trim() || null))
+      void findCli(command).then(resolve)
     }
   })
 }

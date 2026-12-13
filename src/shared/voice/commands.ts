@@ -266,8 +266,9 @@ export function parseCommand(raw: string, platform: Platform): Action {
   // Dictation, overlay, listening
   if (/^(start|begin) (typing|dictation|dictating)$|^dictate$|^dictation( on)?$/.test(t)) return { kind: 'dictation', on: true }
   if (/^(stop|end|finish) (typing|dictation|dictating)$|^dictation off$/.test(t)) return { kind: 'dictation', on: false }
-  if (/^(show |open )?(the )?grid$|^(show |open )?(mouse )?grid$/.test(t)) return { kind: 'grid' }
-  if (/^(show )?(the )?numbers$|^number (mode|labels)$/.test(t)) return { kind: 'numbers' }
+  // "Showed grid" and "shows numbers" are common mishearings.
+  if (/^((show|showed|shows|open) )?(the )?(mouse )?grid$/.test(t)) return { kind: 'grid' }
+  if (/^((show|showed|shows) )?(the )?numbers$|^number (mode|labels)$/.test(t)) return { kind: 'numbers' }
   if (/^(hide|close|remove) (the )?(grid|numbers|labels)$/.test(t)) return { kind: 'hideOverlay' }
   if (/^(stop|pause) listening$|^go to sleep$|^sleep$/.test(t)) return { kind: 'listening', on: false }
   if (/^(start|resume) listening$|^wake up$/.test(t)) return { kind: 'listening', on: true }

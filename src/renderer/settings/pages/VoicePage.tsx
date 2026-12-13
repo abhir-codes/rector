@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { HelperAvailability } from '@shared/ipc'
-import { type AiHelper, CONTROL_LABELS, type VoiceSettings, usesVoice } from '@shared/settings'
+import { type AiHelper, CONTROL_LABELS, type VoiceSettings, holdKeyLabel, holdKeysFor, usesVoice } from '@shared/settings'
 import { Icon } from '../icons'
 import type { PageProps } from '../nav'
 import { Group, PageHeader, Radio, Row, Select, TextField, Toggle } from '../ui'
@@ -67,11 +67,8 @@ export function VoicePage(props: PageProps) {
     micOptions.push({ value: v.microphoneId, label: 'Microphone not connected' })
   }
 
-  const holdKeyOptions = [
-    { value: 'rightCtrl', label: mac ? 'Right Control' : 'Right Ctrl' },
-    { value: 'rightAlt', label: mac ? 'Right Option' : 'Right Alt' }
-  ] as const
-  const holdKeyName = holdKeyOptions.find((o) => o.value === v.holdKey)!.label
+  const holdKeyOptions = holdKeysFor(window.rector.platform).map((k) => ({ value: k, label: holdKeyLabel(k, window.rector.platform) }))
+  const holdKeyName = holdKeyLabel(v.holdKey, window.rector.platform)
 
   // Desktop apps bundle their own private copy, so only the command-line tool counts here.
   const helperText = (installed: boolean | undefined, tool: string, plan: string): string =>

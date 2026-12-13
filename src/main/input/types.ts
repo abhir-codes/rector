@@ -26,4 +26,6 @@ export interface KeyboardDriver {
 export interface Drivers {
   mouse: MouseDriver
   keyboard: KeyboardDriver
+  /** For the self-test: call every system function used, without sending any input. */
+  selfTest(): string
 }

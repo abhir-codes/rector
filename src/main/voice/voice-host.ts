@@ -93,7 +93,9 @@ export class VoiceHost extends EventEmitter<Events> {
 
   private async start(): Promise<void> {
     this.updateStatus()
-    if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('microphone') !== 'granted') {
+    // The self-test's fake microphone needs no permission (and nobody is there to give it).
+    const selfTest = process.env['RECTOR_SMOKE_TEST'] === '1'
+    if (process.platform === 'darwin' && !selfTest && systemPreferences.getMediaAccessStatus('microphone') !== 'granted') {
       await systemPreferences.askForMediaAccess('microphone').catch(() => false)
       if (!this.parts.enabled) return
     }

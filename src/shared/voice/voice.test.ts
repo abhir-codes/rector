@@ -188,3 +188,11 @@ describe('camera and microphone commands', () => {
     expect(win('open camera')).toEqual({ kind: 'open', target: 'camera' })
   })
 })
+
+describe('common mishearings', () => {
+  it('still shows the grid and numbers', () => {
+    expect(parseCommand('Showed Grid.', 'win32')).toEqual({ kind: 'grid' })
+    expect(parseCommand('shows numbers', 'win32')).toEqual({ kind: 'numbers' })
+    expect(parseCommand('show the mouse grid', 'win32')).toEqual({ kind: 'grid' })
+  })
+})

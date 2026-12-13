@@ -18,6 +18,7 @@ const api: SettingsBridge = {
   saveSettings: (s) => ipcRenderer.invoke(IPC.settingsSave, s),
   detectHelpers: () => ipcRenderer.invoke(IPC.helpersDetect),
   requestAccessibility: () => ipcRenderer.send(IPC.requestAccessibility),
+  requestAutomation: () => ipcRenderer.send(IPC.requestAutomation),
   openSystemSettings: (pane) => ipcRenderer.send(IPC.openSystemSettings, pane),
   quit: () => ipcRenderer.send(IPC.quit),
   resume: () => ipcRenderer.send(IPC.resume),

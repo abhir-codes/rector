@@ -1,7 +1,20 @@
 // Rector main process: runs in the background with a tray icon. No window stays open.
-import { type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, session, shell, systemPreferences } from 'electron'
+import {
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  app,
+  desktopCapturer,
+  ipcMain,
+  powerSaveBlocker,
+  session,
+  shell,
+  systemPreferences
+} from 'electron'
 import { type AppInfo, type HelperAvailability, IPC, type SystemSettingsPane } from '@shared/ipc'
 import { type Settings, needsCamera, needsMicrophone, withDevice } from '@shared/settings'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir, uptime } from 'node:os'
+import { join } from 'node:path'
 import { CliAssistant } from './ai/assistant'
 import { handleAssetScheme, registerAssetScheme } from './assets'
 import { detectHelpers } from './helpers'
@@ -9,14 +22,16 @@ import { Keyboard, Pointer, loadDrivers } from './input'
 import { Overlays } from './overlay'
 import { isOwnPage } from './pages'
 import { SettingsStore } from './settings-store'
+import { runSmokeTest, smokeTest } from './smoke'
 import { openSettings, settingsWindow } from './settings-window'
 import { TrackerHost } from './tracker-host'
 import { AppTray } from './tray'
 import { VoiceController } from './voice/controller'
-import { createScanner } from './voice/scanner'
+import { ScanError, checkAutomation, createScanner } from './voice/scanner'
 import { VoiceHost } from './voice/voice-host'
 
-const dryRun = process.env['RECTOR_DRY_RUN'] === '1'
+// The self-test never touches the real mouse or keyboard.
+const dryRun = process.env['RECTOR_DRY_RUN'] === '1' || smokeTest
 const isMac = process.platform === 'darwin'
 
 /** Fixed pages only: the settings window picks a pane, never a URL. */
@@ -25,7 +40,8 @@ const SYSTEM_SETTINGS_URLS: Partial<Record<NodeJS.Platform, Partial<Record<Syste
     camera: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Camera',
     microphone: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
     accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
-    screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'
+    screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+    automation: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation'
   },
   win32: {
     camera: 'ms-settings:privacy-webcam',
@@ -35,15 +51,17 @@ const SYSTEM_SETTINGS_URLS: Partial<Record<NodeJS.Platform, Partial<Record<Syste
 
 registerAssetScheme()
 
-// Development only: keep test runs' settings apart from real ones.
-const testData = process.env['RECTOR_USER_DATA']
-if (testData && !app.isPackaged) app.setPath('userData', testData)
+// Development only: keep test runs' settings apart from real ones. The self-test always does.
+const testData = smokeTest ? mkdtempSync(join(tmpdir(), 'rector-smoke-')) : process.env['RECTOR_USER_DATA']
+if (testData && (smokeTest || !app.isPackaged)) app.setPath('userData', testData)
 
-// Development only: play a recording in as the microphone, to test voice without speaking.
+// Development and self-test only: Chromium's fake camera, and a recording as the microphone.
 const fakeMic = process.env['RECTOR_FAKE_MIC']
-if (fakeMic && !app.isPackaged) {
+if (smokeTest || (fakeMic && !app.isPackaged)) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream')
-  app.commandLine.appendSwitch('use-file-for-fake-audio-capture', `${fakeMic}%noloop`)
+  app.commandLine.appendSwitch('use-fake-ui-for-media-stream')
+  // The self-test plays it on a loop, so it's still heard once speech recognition has loaded.
+  if (fakeMic) app.commandLine.appendSwitch('use-file-for-fake-audio-capture', smokeTest ? fakeMic : `${fakeMic}%noloop`)
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -60,6 +78,14 @@ async function boot(): Promise<void> {
 
   const store = new SettingsStore()
   await store.load()
+  if (smokeTest) {
+    // Hand mouse and voice commands: between them they use every part worth checking.
+    await store.update((s) => ({
+      ...s,
+      controls: { ...s.controls, handMouse: true, voiceCommands: true, headMouse: false, numbersGrid: false, dictation: false, faceClicks: false },
+      voice: { ...s.voice, aiHelper: 'none' }
+    }))
+  }
 
   const { drivers, error: driverError } = await loadDrivers()
   if (driverError) console.error('[input]', driverError)
@@ -69,7 +95,27 @@ async function boot(): Promise<void> {
   const tracker = new TrackerHost(pointer)
   const voice = new VoiceHost(keyboard)
   const overlays = new Overlays()
-  const scanner = createScanner()
+  /** macOS: whether "show numbers" may ask System Events what's on screen. */
+  let automation: 'granted' | 'denied' | 'unknown' = 'unknown'
+  const noteAutomation = (next: typeof automation): void => {
+    if (next === automation) return
+    automation = next
+    settingsWindow()?.webContents.send(IPC.appInfoChanged)
+  }
+  const rawScanner = createScanner()
+  const scanner = rawScanner && {
+    setEnabled: (on: boolean) => rawScanner.setEnabled(on),
+    scan: async () => {
+      try {
+        const items = await rawScanner.scan()
+        if (isMac) noteAutomation('granted')
+        return items
+      } catch (err) {
+        if (isMac && err instanceof ScanError && err.problem === 'automation') noteAutomation('denied')
+        throw err
+      }
+    }
+  }
   const assistant = new CliAssistant({ pointer, keyboard, tracker, settings: () => store.get(), dryRun })
   const voiceControl = new VoiceController({
     voice,
@@ -92,7 +138,8 @@ async function boot(): Promise<void> {
   /** A pause from the tray menu: until a time, or (until: null) until resumed. */
   let paused: { until: number | null } | null = null
   let pauseTimer: NodeJS.Timeout | null = null
-  let cameraAllowed = !isMac || systemPreferences.getMediaAccessStatus('camera') === 'granted'
+  // The self-test's fake camera needs no permission (and nobody is there to give it).
+  let cameraAllowed = !isMac || smokeTest || systemPreferences.getMediaAccessStatus('camera') === 'granted'
 
   const tray = new AppTray({
     openSettings: showSettings,
@@ -166,6 +213,7 @@ async function boot(): Promise<void> {
           cameraGranted: isMac ? systemPreferences.getMediaAccessStatus('camera') === 'granted' : null,
           microphoneGranted: isMac ? systemPreferences.getMediaAccessStatus('microphone') === 'granted' : null,
           screenGranted: isMac ? systemPreferences.getMediaAccessStatus('screen') === 'granted' : null,
+          automation: isMac ? automation : null,
           paused: paused !== null,
           pausedUntil: paused?.until ?? null
         }
@@ -174,10 +222,21 @@ async function boot(): Promise<void> {
   ipcMain.handle(IPC.settingsGet, (e) => (fromSettings(e) ? store.get() : null))
   ipcMain.handle(IPC.trackerStatusGet, (e) => (fromSettings(e) ? tracker.status() : null))
   ipcMain.handle(IPC.voiceStatusGet, (e) => (fromSettings(e) ? voice.status() : null))
-  ipcMain.on(IPC.openSystemSettings, (e, pane: unknown) => {
+  ipcMain.on(IPC.openSystemSettings, async (e, pane: unknown) => {
     if (!fromSettings(e)) return
     const url = SYSTEM_SETTINGS_URLS[process.platform]?.[pane as SystemSettingsPane]
-    if (url) void shell.openExternal(url)
+    if (!url) return
+    // macOS lists an app under Screen Recording only after it has tried to record once.
+    if (isMac && pane === 'screen') {
+      await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => [])
+    }
+    void shell.openExternal(url)
+  })
+  ipcMain.on(IPC.requestAutomation, async (e) => {
+    if (!fromSettings(e) || !isMac) return
+    const ok = await checkAutomation()
+    noteAutomation(ok ? 'granted' : 'denied')
+    if (!ok) void shell.openExternal(SYSTEM_SETTINGS_URLS.darwin!.automation!)
   })
   ipcMain.handle(IPC.settingsSave, (e, next: Settings) => (fromSettings(e) ? store.save(next) : store.get()))
   ipcMain.handle(IPC.helpersDetect, async (e) => {
@@ -225,9 +284,14 @@ async function boot(): Promise<void> {
   })
 
   app.on('second-instance', showSettings)
+  // macOS: opening Rector again from Finder, Spotlight or Launchpad reaches the running copy here.
+  let booted = false
+  app.on('activate', () => {
+    if (booted) showSettings()
+  })
   // Keep running in the tray when the settings window closes.
   app.on('window-all-closed', () => {})
-  app.on('before-quit', () => {
+  const shutDown = (): void => {
     assistant.cancel()
     scanner?.setEnabled(false)
     tracker.destroy()
@@ -235,14 +299,27 @@ async function boot(): Promise<void> {
     overlays.destroy()
     pointer.releaseAll()
     tray.destroy()
-  })
+  }
+  app.on('before-quit', shutDown)
 
   refresh()
   void checkHelpers()
   applyLoginItem(store.get())
 
-  const startedAtLogin = process.argv.includes('--background') || app.getLoginItemSettings().wasOpenedAtLogin
-  if (!startedAtLogin) showSettings()
+  if (smokeTest) {
+    showSettings()
+    void runSmokeTest({ drivers, driverError, tracker, voice, settingsWindow, scanner, shutDown })
+  } else if (!startedAtLogin(store.get())) showSettings()
+  booted = true
+}
+
+/** Started by the system at sign-in, so it should stay in the background. */
+function startedAtLogin(s: Settings): boolean {
+  if (process.argv.includes('--background')) return true
+  if (!isMac || !app.isPackaged || !s.general.startAtLogin) return false
+  // Newer macOS doesn't always say whether it opened Rector at login; a Mac that has only
+  // just started up is the next best sign.
+  return app.getLoginItemSettings().wasOpenedAtLogin || uptime() < 180
 }
 
 function applyLoginItem(s: Settings): void {

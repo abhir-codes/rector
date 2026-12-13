@@ -9,17 +9,21 @@ Rector runs quietly in the tray (Windows) or menu bar (macOS). The window is onl
 | Hand mouse | Move one hand in front of the webcam like on a trackpad. Pinch to click, pinch and hold to drag, two fingers to scroll, a fist to pause. |
 | Head mouse | Turn your head to move the pointer. Optional dwell click: hold still to click. |
 | Face clicks | Open your mouth to click, raise your eyebrows to right-click. Pairs with Head mouse for hands-free use. |
-| Voice commands | Say "Hey Rector, scroll down", or hold Right Ctrl and speak. Speech is recognised on this computer. |
+| Voice commands | Say "Hey Rector, scroll down", or hold Right Ctrl (Right Option on a Mac) and speak. Speech is recognised on this computer. |
 | Dictation | Say "start typing", then talk: your words are typed into any app. "Stop typing" to finish. |
 | Numbers and grid | Say "show numbers" to label everything clickable, or "show grid" to zoom in on any spot, then say a number. |
 
 Up to two controls can be on at once. Camera video and microphone audio never leave the computer.
 
+**Camera and microphone switches.** The Rector menu (click the icon in the tray or menu bar) has **Use camera** and **Use microphone**. Turning one off closes that device completely, whatever controls are on, and Rector remembers it until you turn it back on. They're also in Settings › Privacy, and you can say "camera off" and "camera on". **Pause** in the same menu stops everything for 10 minutes, an hour, or until you resume.
+
 **AI helper.** Requests Rector doesn't know ("open YouTube and play lo-fi music") go to your own [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex) command-line tool, if one is installed and signed in. It looks at the screen, then clicks and types through Rector, and asks you to say "yes" before anything risky. Rector never asks for a password or an API key.
 
 ## Run it on a Mac
 
-You need macOS 13 or later and [Node.js](https://nodejs.org) 22 or later (`node -v` to check).
+**Rector hasn't been run on a real Mac yet.** The Mac code was written and checked against Apple's documentation on a Windows PC. Please report what doesn't work, and copy the text from the Terminal window with it.
+
+You need macOS 13 or later and [Node.js](https://nodejs.org) 22 or later (`node -v` to check). In Terminal:
 
 ```sh
 git clone https://github.com/abhir-codes/rector.git
@@ -28,19 +32,27 @@ npm install
 npm run dev
 ```
 
-`npm install` also downloads the hand, face and speech models (about 150 MB) into `resources/`. It only does this once.
+- If macOS offers to install the "command line developer tools" when you run `git`, click **Install**, wait for it to finish, then run the `git clone` line again.
+- `npm install` also downloads the hand, face and speech models (about 150 MB) into `resources/`. It only does this once.
+- To try it without it ever moving the pointer or typing, use `npm run dev:dry` instead of `npm run dev`.
+- To stop Rector, click in the Terminal window and press Control-C, or choose **Quit Rector** from its menu.
 
-Rector appears in the menu bar. Click it and choose **Settings…**.
+Rector appears in the menu bar (a ring icon) and its Settings window opens.
 
 ### macOS permissions
 
-macOS asks for these the first time they're needed:
+macOS asks for these the first time they're needed. Settings › Privacy lists each one with a button that opens the right place in System Settings.
 
-- **Camera**: for Hand mouse, Head mouse and Face clicks.
 - **Accessibility**: to move the pointer, click and type. Turn Rector (or **Electron** while running with `npm run dev`) on in System Settings › Privacy & Security › Accessibility, then quit and start Rector again.
+- **Camera**: for Hand mouse, Head mouse and Face clicks.
 - **Microphone**: for voice.
+- **Automation (System Events)**: for "show numbers", which asks System Events where buttons and links are. "Show grid" works without it.
+- **Screen Recording**: only for the AI helper, which takes screenshots. After allowing it, quit and reopen Rector.
+- **Input Monitoring**: only if holding the hold-to-talk key does nothing. Turn Rector on in System Settings › Privacy & Security › Input Monitoring.
 
 When Rector is started from Terminal, macOS sometimes asks on Terminal's behalf. That's fine: allow it for Terminal, or turn on both Terminal and Electron in the Accessibility list.
+
+MacBook keyboards have no right Control key, so on a Mac the hold-to-talk key is **Right Option** (Right Command and Right Control are in Settings › Voice).
 
 ## Run it on Windows
 
@@ -58,7 +70,9 @@ Rector appears in the tray, near the clock. Click it to open Settings.
 `npm run dist` builds an installer for the system you run it on:
 
 - **Windows**: `dist/Rector-Setup-<version>.exe`
-- **macOS**: `dist/Rector-<version>-arm64.dmg` (Apple silicon) and `dist/Rector-<version>-x64.dmg` (Intel). The build isn't signed, so the first time, right-click Rector in Applications and choose **Open**. As an installed app, the permission prompts name Rector instead of Terminal or Electron.
+- **macOS**: `dist/Rector-<version>-arm64.dmg` on an Apple silicon Mac, or `dist/Rector-<version>-x64.dmg` on an Intel Mac. Build on the same kind of Mac you'll install on: the mouse-control and speech parts are made for one kind of chip.
+
+The Mac build isn't notarized by Apple, so the first time you open it macOS refuses. Open **System Settings › Privacy & Security**, scroll down to the message about Rector, and click **Open Anyway**. (On macOS 14 and earlier you can instead right-click Rector in Applications and choose **Open**.) As an installed app, the permission prompts name Rector instead of Terminal or Electron. After installing a new build, macOS may ask for Accessibility again: turn Rector off and on in that list.
 
 ## Trying it safely
 
@@ -77,7 +91,10 @@ Rector appears in the tray, near the clock. Click it to open Settings.
 npm test          # unit tests
 npm run typecheck
 npm run build
+npm run smoke     # self-test: starts every part with a fake camera, then quits
 ```
+
+The self-test runs Rector in test mode with Chromium's fake camera and checks that hand tracking, speech recognition, the mouse and keyboard code, the settings window and (on Windows) "show numbers" all start. Set `RECTOR_FAKE_MIC` to a recording of "Hey Rector, scroll down" and `RECTOR_SMOKE_EXPECT=scroll down` to check speech end to end. It prints one `RECTOR_SMOKE` line and exits with 0 when everything passed.
 
 Built with Electron, React and TypeScript. Hand and face tracking use MediaPipe; speech recognition uses sherpa-onnx with the Moonshine model, all running locally. Mouse and keyboard control go through the operating system directly (SendInput on Windows, Quartz events on macOS).
 
@@ -86,7 +103,7 @@ Built with Electron, React and TypeScript. Hand and face tracking use MediaPipe;
 Early and in active development. Tested on Windows 11:
 
 - Hand mouse with a real camera.
-- Voice commands, dictation, numbers, grid and the AI helper (through Codex) with recorded speech.
-- The Windows installer build.
+- Voice commands, dictation, numbers, grid, the camera and microphone switches, and the AI helper (through Codex) with recorded speech.
+- The self-test, from source and as the built app, and the Windows installer build.
 
-Head mouse and face clicks pass their unit tests but haven't been tried with a real face yet. The macOS build is untested, so please report anything that doesn't work.
+Head mouse and face clicks pass their unit tests but haven't been tried with a real face yet. The Mac code has been checked against Apple's documentation only: it has never been run on a Mac, so please report anything that doesn't work.

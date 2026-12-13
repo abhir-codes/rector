@@ -3,7 +3,6 @@
 // Everything runs on this computer.
 import type { SpeechIn, SpeechOut } from './speech-protocol'
 
-const sherpa = require('sherpa-onnx-node') as SherpaModule
 
 interface SherpaModule {
   OfflineRecognizer: new (config: unknown) => Recognizer
@@ -52,6 +51,9 @@ let vadOrigin = 0
 
 function init(modelDir: string, vadModel: string): void {
   try {
+    // Loaded here, not at the top, so a missing or broken native library is reported
+    // as a clear error instead of the process dying before it can say anything.
+    const sherpa = require('sherpa-onnx-node') as SherpaModule
     const t = Date.now()
     recognizer = new sherpa.OfflineRecognizer({
       featConfig: { sampleRate: RATE, featureDim: 80 },

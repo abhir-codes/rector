@@ -86,7 +86,20 @@ export interface FaceClickSettings {
 }
 
 export type StartListening = 'wakeWord' | 'holdKey'
-export type HoldKey = 'rightCtrl' | 'rightAlt'
+/** rightMeta is Right Command, offered on Macs only (MacBook keyboards have no right Control). */
+export type HoldKey = 'rightCtrl' | 'rightAlt' | 'rightMeta'
+
+/** The hold keys offered on each system, best first. */
+export function holdKeysFor(platform: string | undefined): readonly HoldKey[] {
+  return platform === 'darwin' ? ['rightAlt', 'rightMeta', 'rightCtrl'] : ['rightCtrl', 'rightAlt']
+}
+
+export function holdKeyLabel(key: HoldKey, platform: string | undefined): string {
+  const mac = platform === 'darwin'
+  if (key === 'rightAlt') return mac ? 'Right Option' : 'Right Alt'
+  if (key === 'rightMeta') return mac ? 'Right Command' : 'Right Windows key'
+  return mac ? 'Right Control' : 'Right Ctrl'
+}
 export type AiHelper = 'claudeCode' | 'codex' | 'none'
 
 export interface VoiceSettings {
@@ -258,7 +271,11 @@ const clamp = (v: number, min: number, max: number): number => Math.min(max, Mat
  * Merge a stored (possibly old or hand-edited) settings object onto the defaults,
  * dropping unknown keys and repairing values that break the rules.
  */
-export function normalizeSettings(input: unknown, available: ReadonlySet<ControlId> = AVAILABLE_CONTROLS): Settings {
+export function normalizeSettings(
+  input: unknown,
+  available: ReadonlySet<ControlId> = AVAILABLE_CONTROLS,
+  platform?: string
+): Settings {
   const raw = (typeof input === 'object' && input !== null ? input : {}) as Partial<Settings>
   const d = DEFAULT_SETTINGS
 
@@ -324,7 +341,7 @@ export function normalizeSettings(input: unknown, available: ReadonlySet<Control
       startListening: pick(voice.startListening, ['wakeWord', 'holdKey'] as const, d.voice.startListening),
       wakeWord:
         typeof voice.wakeWord === 'string' && voice.wakeWord.trim() ? voice.wakeWord.trim().slice(0, 40) : d.voice.wakeWord,
-      holdKey: pick(voice.holdKey, ['rightCtrl', 'rightAlt'] as const, d.voice.holdKey),
+      holdKey: pick(voice.holdKey, holdKeysFor(platform), holdKeysFor(platform)[0]!),
       microphoneId: str(voice.microphoneId),
       freezeCursorWhileTalking: bool(voice.freezeCursorWhileTalking, d.voice.freezeCursorWhileTalking),
       aiHelper: pick(voice.aiHelper, ['claudeCode', 'codex', 'none'] as const, d.voice.aiHelper),

@@ -16,17 +16,17 @@ export class SettingsStore extends EventEmitter<{ changed: [Settings] }> {
 
   async load(): Promise<Settings> {
     try {
-      this.current = normalizeSettings(JSON.parse(await readFile(this.file, 'utf8')))
+      this.current = normalizeSettings(JSON.parse(await readFile(this.file, 'utf8')), undefined, process.platform)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.warn('[settings] unreadable, using defaults:', err)
-      this.current = DEFAULT_SETTINGS
+      this.current = normalizeSettings({}, undefined, process.platform)
     }
     return this.current
   }
 
   /** Validate, store, persist, and announce new settings. Returns what was actually saved. */
   async save(next: unknown): Promise<Settings> {
-    this.current = normalizeSettings(next)
+    this.current = normalizeSettings(next, undefined, process.platform)
     this.emit('changed', this.current)
     const snapshot = JSON.stringify(this.current, null, 2)
     // Serialise writes and replace the file atomically so a crash never leaves half a file.

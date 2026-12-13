@@ -91,6 +91,21 @@ export function PrivacyPage({ settings, save, info, words, mac }: PageProps) {
             }
           />
           <Row
+            anchor="automation"
+            icon={<Icon.Shield />}
+            title="Automation"
+            description="Lets “show numbers” find buttons and links, through System Events."
+            control={
+              info?.automation === 'granted' ? (
+                allowed
+              ) : (
+                <Button onClick={() => window.rector.requestAutomation()}>
+                  {info?.automation === 'denied' ? 'Open System Settings…' : 'Allow…'}
+                </Button>
+              )
+            }
+          />
+          <Row
             icon={<Icon.Search />}
             title="Screen Recording"
             description="Lets the AI helper see the screen. Not needed for anything else."

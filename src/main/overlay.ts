@@ -26,11 +26,13 @@ class FloatingWindow {
     })
   }
 
-  send(state: unknown, bounds: Rect, visible: boolean): void {
+  /**
+   * Place the window and show `state`. `state` gets the window's real top-left corner: the system
+   * can nudge a window (macOS keeps them below the menu bar), and drawings must line up anyway.
+   */
+  send(state: (origin: { x: number; y: number }) => unknown, bounds: Rect, visible: boolean): void {
     if (!visible && !this.win) return
     const win = this.ensure()
-    this.queued = state
-    if (this.ready) win.webContents.send(this.channel, state)
     if (visible) {
       win.setBounds({
         x: Math.round(bounds.x),
@@ -38,6 +40,11 @@ class FloatingWindow {
         width: Math.round(bounds.w),
         height: Math.round(bounds.h)
       })
+    }
+    const placed = win.getBounds()
+    this.queued = state({ x: placed.x, y: placed.y })
+    if (this.ready) win.webContents.send(this.channel, this.queued)
+    if (visible) {
       if (!win.isVisible()) win.showInactive()
       // Some apps push themselves on top when focused; stay above them.
       win.moveTop()
@@ -68,6 +75,8 @@ class FloatingWindow {
       skipTaskbar: true,
       hasShadow: false,
       alwaysOnTop: true,
+      // macOS: allowed to cover the menu bar, so numbers line up with what's under them.
+      enableLargerThanScreen: true,
       ...(isMac ? { type: 'panel' } : { type: 'toolbar' }),
       webPreferences: {
         preload: preloadPath('overlay'),
@@ -110,7 +119,7 @@ export class Overlays {
       w: BAR_W,
       h: BAR_H
     }
-    this.bar.send(state, bounds, state.mode !== 'hidden')
+    this.bar.send(() => state, bounds, state.mode !== 'hidden')
   }
 
   /**
@@ -120,11 +129,11 @@ export class Overlays {
   showOverlay(state: OverlayState, display: Display = this.activeDisplay()): void {
     const b = display.bounds
     this.overlayDisplay = state.kind === 'hidden' ? null : display
-    const local: OverlayState =
+    const local = (o: { x: number; y: number }): OverlayState =>
       state.kind === 'grid'
-        ? { ...state, region: { ...state.region, x: state.region.x - b.x, y: state.region.y - b.y } }
+        ? { ...state, region: { ...state.region, x: state.region.x - o.x, y: state.region.y - o.y } }
         : state.kind === 'numbers'
-          ? { ...state, items: state.items.map((i) => ({ ...i, x: i.x - b.x, y: i.y - b.y })) }
+          ? { ...state, items: state.items.map((i) => ({ ...i, x: i.x - o.x, y: i.y - o.y })) }
           : state
     this.screenOverlay.send(local, { x: b.x, y: b.y, w: b.width, h: b.height }, state.kind !== 'hidden')
   }

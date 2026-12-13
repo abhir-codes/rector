@@ -97,6 +97,15 @@ export function Alerts({ settings, save, info, status, voice, words, mac }: Page
     )
   }
 
+  if (mac && voiceOn && settings.controls.numbersGrid && info.automation === 'denied') {
+    bars.push(
+      <InfoBar key="automation" kind="warning" action={<Button onClick={() => window.rector.requestAutomation()}>{openSettings}</Button>}>
+        <strong>Allow Rector to use System Events</strong>
+        <span className="infobar-detail">“Show numbers” needs it to find buttons and links. “Show grid” works without it.</span>
+      </InfoBar>
+    )
+  }
+
   if (mac && voiceOn && settings.controls.voiceCommands && settings.voice.aiHelper !== 'none' && info.screenGranted === false) {
     bars.push(
       <InfoBar key="screen" kind="warning" action={<Button onClick={() => window.rector.openSystemSettings('screen')}>{openSettings}</Button>}>

@@ -45,7 +45,14 @@ const KC: Record<string, number> = {
   left: 123, right: 124, down: 125, up: 126
 }
 
-const HOLD_KC: Record<HoldKey, number> = { rightCtrl: 62, rightAlt: 61 }
+const HOLD_KC: Record<HoldKey, number> = { rightCtrl: 62, rightAlt: 61, rightMeta: 54 }
+
+/** Real keyboards send these keys with the "fn" flag; some shortcuts (like F11) only match with it. */
+const kCGEventFlagMaskSecondaryFn = 0x800000n
+const FN_KEYS = new Set<number>([122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 115, 116, 117, 119, 121, 123, 124, 125, 126])
+
+/** After Rector moves the pointer, the system may take a moment to report the new spot. */
+const MOVE_SETTLE_MS = 300
 
 // Volume and media keys aren't ordinary key codes on a Mac: posting kVK_VolumeUp does nothing.
 // Volume goes through AppleScript (no permission needed). Media keys are "system defined"
@@ -64,7 +71,7 @@ function mediaKeyScript(key: number): string {
 for (const down of [true, false]) {
   const state = down ? 0xa : 0xb;
   const e = $.NSEvent.otherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2(
-    14, { x: 0, y: 0 }, state << 8, 0, 0, null, 8, (${key} << 16) | (state << 8), -1);
+    14, $.NSMakePoint(0, 0), state << 8, 0, 0, null, 8, (${key} << 16) | (state << 8), -1);
   $.CGEventPost(0, e.CGEvent);
 }`
 }
@@ -127,6 +134,7 @@ export function createMacDrivers(): Drivers {
     return p
   }
   let position = cursorNow()
+  let lastMoveAt = 0
 
   const post = (type: number, button: number, clickState?: number): void => {
     const event = CGEventCreateMouseEvent(null, type, position, button)
@@ -137,8 +145,9 @@ export function createMacDrivers(): Drivers {
   }
 
   const press = (button: MouseButton, down: boolean, clickState = 1): void => {
-    // Mac mouse events carry a position, so take the real one instead of where Rector last put it.
-    position = cursorNow()
+    // Mac mouse events carry a position. Use the real one (someone may have moved the mouse by
+    // hand) unless Rector itself just moved the pointer and the system hasn't caught up yet.
+    if (Date.now() - lastMoveAt > MOVE_SETTLE_MS) position = cursorNow()
     held[button] = down
     if (button === 'left') post(down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, kCGMouseButtonLeft, clickState)
     else post(down ? kCGEventRightMouseDown : kCGEventRightMouseUp, kCGMouseButtonRight, clickState)
@@ -147,7 +156,7 @@ export function createMacDrivers(): Drivers {
   const keyEvent = (code: number, down: boolean, flags: bigint | null): void => {
     const event = CGEventCreateKeyboardEvent(null, code, down)
     if (!event) return
-    if (flags !== null) CGEventSetFlags(event, flags)
+    if (flags !== null) CGEventSetFlags(event, FN_KEYS.has(code) ? flags | kCGEventFlagMaskSecondaryFn : flags)
     CGEventPost(kCGHIDEventTap, event)
     CFRelease(event)
   }
@@ -159,9 +168,26 @@ export function createMacDrivers(): Drivers {
   }
 
   return {
+    selfTest() {
+      // Create one of each kind of event and release it again; nothing is posted.
+      const p = cursorNow()
+      const made = [
+        CGEventCreateMouseEvent(null, kCGEventMouseMoved, p, kCGMouseButtonLeft),
+        CGEventCreateScrollWheelEvent2(null, kCGScrollEventUnitPixel, 2, 0, 1, 0),
+        CGEventCreateKeyboardEvent(null, KC['a']!, true)
+      ]
+      if (made.some((e) => !e)) throw new Error('CoreGraphics returned no event')
+      CGEventSetFlags(made[2], FLAG.shift | kCGEventFlagMaskSecondaryFn)
+      CGEventSetIntegerValueField(made[0], kCGMouseEventClickState, 1)
+      CGEventKeyboardSetUnicodeString(made[2], 2, Uint16Array.of(0xd83d, 0xde00))
+      CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, HOLD_KC.rightAlt)
+      for (const e of made) CFRelease(e)
+      return `CoreGraphics ok, pointer at ${Math.round(p.x)},${Math.round(p.y)}`
+    },
     mouse: {
       moveTo(x, y) {
         position = { x, y }
+        lastMoveAt = Date.now()
         if (held.left) post(kCGEventLeftMouseDragged, kCGMouseButtonLeft)
         else if (held.right) post(kCGEventRightMouseDragged, kCGMouseButtonRight)
         else post(kCGEventMouseMoved, kCGMouseButtonLeft)
@@ -215,10 +241,11 @@ export function createMacDrivers(): Drivers {
             keyEvent(KC['enter']!, false, 0n)
             continue
           }
-          // macOS accepts up to 20 UTF-16 units per event.
-          for (let i = 0; i < part.length; i += 20) {
-            const chunk = part.slice(i, i + 20)
-            const units = Uint16Array.from(chunk, (_, j) => chunk.charCodeAt(j))
+          // One character per event: some apps only read the first character of a longer one.
+          for (const ch of part) {
+            // An emoji is one character but two UTF-16 units; both go in the same event.
+            const units = new Uint16Array(ch.length)
+            for (let j = 0; j < ch.length; j++) units[j] = ch.charCodeAt(j)
             for (const down of [true, false]) {
               const event = CGEventCreateKeyboardEvent(null, 0, down)
               if (!event) continue
